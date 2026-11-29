@@ -31,11 +31,14 @@ export interface VaultRecord {
   txHash?: Hex;
 }
 
-export const SANDBOX_OWNER: Address = "0x71C9A4f2B8E03C19d4F6E2a9B0c5D7e8F1a2B3c4";
-export const SANDBOX_BENEFICIARY: Address = "0x3A9E12b7C4D5F6801a2B3c4D5e6F708192a3B4c5";
-export const SANDBOX_CONTRACT: Address = "0xB4a9C00000000000000000000000000000009800";
+export const SANDBOX_OWNER: Address =
+  "0x71C9a4f2B8e03C19d4F6E2A9b0C5D7E8F1a2B3c4";
+export const SANDBOX_BENEFICIARY: Address =
+  "0x3A9E12B7c4D5F6801a2b3C4D5E6f708192a3B4C5";
+export const SANDBOX_CONTRACT: Address =
+  "0xb4A9C00000000000000000000000000000009800";
 
-const STORAGE_KEY = "brankass_sandbox_state_v1";
+const STORAGE_KEY = "brankass_sandbox_state_v2";
 
 export interface SandboxState {
   vaults: VaultRecord[];
@@ -68,13 +71,16 @@ export function createInitialSandboxState(): SandboxState {
       unlockTime: 0,
       heartbeatInterval: 300, // 5 minutes live countdown
       lastHeartbeat: now - 45,
-      noteHash: hashRecoveryNote("Family hardware backup instructions stored in safety deposit box #14"),
+      noteHash: hashRecoveryNote(
+        "Family hardware backup instructions stored in safety deposit box #14",
+      ),
       vetoPubkeyHash: demoVetoKey.pubkeyKeccakHash,
       ownerPossessionProven: true,
       strictPoP: true,
       vetoNonce: BigInt(0),
       label: "Family Inheritance Switch",
-      txHash: "0x8b4f21a9e7c30d54a1f86e09c3b4721a6d8e9f0c2a4b6d8e0f1a2b3c4d5e6f71",
+      txHash:
+        "0x8b4f21a9e7c30d54a1f86e09c3b4721a6d8e9f0c2a4b6d8e0f1a2b3c4d5e6f71",
     },
     {
       id: BigInt(2),
@@ -87,13 +93,16 @@ export function createInitialSandboxState(): SandboxState {
       unlockTime: now - 12, // Mature -> ready to test Claim immediately
       heartbeatInterval: 0,
       lastHeartbeat: 0,
-      noteHash: "0x0000000000000000000000000000000000000000000000000000000000000000",
-      vetoPubkeyHash: "0x0000000000000000000000000000000000000000000000000000000000000000",
+      noteHash:
+        "0x0000000000000000000000000000000000000000000000000000000000000000",
+      vetoPubkeyHash:
+        "0x0000000000000000000000000000000000000000000000000000000000000000",
       ownerPossessionProven: true,
       strictPoP: false,
       vetoNonce: BigInt(0),
       label: "Q4 Contributor Grant Cliff",
-      txHash: "0x3c7d14e2b9a86f01c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2",
+      txHash:
+        "0x3c7d14e2b9a86f01c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2",
     },
     {
       id: BigInt(3),
@@ -106,13 +115,16 @@ export function createInitialSandboxState(): SandboxState {
       unlockTime: now + 86400 * 180,
       heartbeatInterval: 0,
       lastHeartbeat: 0,
-      noteHash: hashRecoveryNote("Long-term cold reserve locked until post-Q-Day migration review"),
+      noteHash: hashRecoveryNote(
+        "Long-term cold reserve locked until post-Q-Day migration review",
+      ),
       vetoPubkeyHash: demoVetoKey.pubkeyKeccakHash,
       ownerPossessionProven: true,
       strictPoP: true,
       vetoNonce: BigInt(0),
       label: "Long-Term Reserve Vault",
-      txHash: "0x9e1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8",
+      txHash:
+        "0x9e1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8",
     },
   ];
 
@@ -130,7 +142,13 @@ export function loadSandboxState(): SandboxState {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return createInitialSandboxState();
     const parsed = JSON.parse(raw) as {
-      vaults: Array<Omit<VaultRecord, "id" | "amount" | "vetoNonce"> & { id: string; amount: string; vetoNonce: string }>;
+      vaults: Array<
+        Omit<VaultRecord, "id" | "amount" | "vetoNonce"> & {
+          id: string;
+          amount: string;
+          vetoNonce: string;
+        }
+      >;
       demoVetoKey: VetoKeyFile;
       lastHybridTxHash: Hex;
     };
@@ -206,7 +224,11 @@ export function verifySandboxEmergencyVeto(params: {
     nonce: params.vault.vetoNonce,
   });
 
-  const valid = verifyVetoSignature(params.pubkeyHex, params.signatureHex, messageHex);
+  const valid = verifyVetoSignature(
+    params.pubkeyHex,
+    params.signatureHex,
+    messageHex,
+  );
   if (!valid) {
     return { ok: false, error: "Brankass: ML-DSA-87 verification failed" };
   }
@@ -215,5 +237,7 @@ export function verifySandboxEmergencyVeto(params: {
 }
 
 export function getVaultDeadline(v: VaultRecord): number {
-  return v.mode === "TIMELOCK" ? v.unlockTime : v.lastHeartbeat + v.heartbeatInterval;
+  return v.mode === "TIMELOCK"
+    ? v.unlockTime
+    : v.lastHeartbeat + v.heartbeatInterval;
 }

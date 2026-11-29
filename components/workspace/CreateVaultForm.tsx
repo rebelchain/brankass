@@ -1,8 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { type Address, type Hex, isAddress, parseEther } from "viem";
-import { Check, Download, KeyRound, Lock, ShieldCheck, Timer } from "lucide-react";
+import {
+  type Address,
+  type Hex,
+  getAddress,
+  isAddress,
+  parseEther,
+} from "viem";
+import {
+  Check,
+  Download,
+  KeyRound,
+  Lock,
+  ShieldCheck,
+  Timer,
+} from "lucide-react";
 import {
   type VetoKeyFile,
   generateVetoKeyFile,
@@ -85,10 +98,12 @@ export default function CreateVaultForm({
     e.preventDefault();
     setValidationError(null);
 
-    if (!isAddress(beneficiary.trim())) {
+    const rawBeneficiary = beneficiary.trim();
+    if (!isAddress(rawBeneficiary, { strict: false })) {
       setValidationError("Enter a valid 0x EVM beneficiary address.");
       return;
     }
+    const normalizedBeneficiary = getAddress(rawBeneficiary.toLowerCase());
 
     let amountWei: bigint;
     try {
@@ -109,7 +124,7 @@ export default function CreateVaultForm({
 
     await onSubmit({
       label: label.trim() || "Brankass Vault",
-      beneficiary: beneficiary.trim() as Address,
+      beneficiary: normalizedBeneficiary,
       amountWei,
       mode: vaultMode,
       durationSeconds: Math.floor(durationSeconds),
@@ -134,7 +149,8 @@ export default function CreateVaultForm({
             </h3>
             <p className="mt-1 text-sm text-[#696C64]">
               Enforced on-chain via precompile{" "}
-              <span className="font-mono text-[#151615]">0x…0a02</span> (ML-DSA-87 key gate).
+              <span className="font-mono text-[#151615]">0x…0a02</span>{" "}
+              (ML-DSA-87 key gate).
             </p>
           </div>
 
@@ -170,7 +186,10 @@ export default function CreateVaultForm({
         {/* Vault Label & Deposit */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div>
-            <label htmlFor="vault-label" className="block text-xs font-medium text-[#151615]">
+            <label
+              htmlFor="vault-label"
+              className="block text-xs font-medium text-[#151615]"
+            >
               Vault label (local display)
             </label>
             <input
@@ -184,7 +203,10 @@ export default function CreateVaultForm({
           </div>
 
           <div>
-            <label htmlFor="vault-amount" className="block text-xs font-medium text-[#151615]">
+            <label
+              htmlFor="vault-amount"
+              className="block text-xs font-medium text-[#151615]"
+            >
               Deposit amount (QOR)
             </label>
             <input
@@ -239,7 +261,10 @@ export default function CreateVaultForm({
 
         {/* Duration / Heartbeat Interval */}
         <div>
-          <label htmlFor="vault-duration" className="block text-xs font-medium text-[#151615]">
+          <label
+            htmlFor="vault-duration"
+            className="block text-xs font-medium text-[#151615]"
+          >
             {vaultMode === "DEADMAN"
               ? "Check-in (Heartbeat) interval in seconds"
               : "Lock duration in seconds"}
@@ -270,15 +295,21 @@ export default function CreateVaultForm({
             />
           </div>
           <p className="mt-1.5 text-xs text-[#696C64]">
-            Tip for judges: pick <span className="font-medium text-[#151615]">60s Demo</span>{" "}
-            to test the complete lock, heartbeat, expiry, and claim lifecycle in under two minutes.
+            Tip for judges: pick{" "}
+            <span className="font-medium text-[#151615]">60s Demo</span> to test
+            the complete lock, heartbeat, expiry, and claim lifecycle in under
+            two minutes.
           </p>
         </div>
 
         {/* Privacy-Preserving Recovery Note Hash */}
         <div>
-          <label htmlFor="vault-note" className="block text-xs font-medium text-[#151615]">
-            Optional recovery note (hashed locally with SHAKE-256 — never stored plaintext)
+          <label
+            htmlFor="vault-note"
+            className="block text-xs font-medium text-[#151615]"
+          >
+            Optional recovery note (hashed locally with SHAKE-256 — never stored
+            plaintext)
           </label>
           <textarea
             id="vault-note"
@@ -302,8 +333,8 @@ export default function CreateVaultForm({
               </h4>
               <p className="mt-0.5 text-xs text-[#696C64]">
                 Generates a FIPS-204 keypair locally. Only its 32-byte{" "}
-                <span className="font-mono">keccak256</span> hash is stored on-chain
-                (pay-to-pubkey-hash).
+                <span className="font-mono">keccak256</span> hash is stored
+                on-chain (pay-to-pubkey-hash).
               </p>
             </div>
             <button
@@ -312,7 +343,11 @@ export default function CreateVaultForm({
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#EFF2E9] text-[#151615] text-xs font-medium hover:bg-[#e3e8db] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <KeyRound className="w-3.5 h-3.5" />
-              <span>{vetoKey ? "Regenerate ML-DSA-87 key" : "Generate ML-DSA-87 key"}</span>
+              <span>
+                {vetoKey
+                  ? "Regenerate ML-DSA-87 key"
+                  : "Generate ML-DSA-87 key"}
+              </span>
             </button>
           </div>
 
@@ -324,7 +359,8 @@ export default function CreateVaultForm({
                   <span>ML-DSA-87 keypair ready (2,592-byte public key)</span>
                 </div>
                 <div className="font-mono text-xs text-[#696C64] truncate">
-                  Hash committed on-chain: {shortenAddress(vetoKey.pubkeyKeccakHash, 14, 10)}
+                  Hash committed on-chain:{" "}
+                  {shortenAddress(vetoKey.pubkeyKeccakHash, 14, 10)}
                 </div>
               </div>
               <button
@@ -333,7 +369,9 @@ export default function CreateVaultForm({
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#2C3426] text-[#FAF9F5] text-xs font-medium hover:bg-[#1f261b] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>{downloadedKey ? "Keyfile saved" : "Download keyfile (.json)"}</span>
+                <span>
+                  {downloadedKey ? "Keyfile saved" : "Download keyfile (.json)"}
+                </span>
               </button>
             </div>
           )}
@@ -351,9 +389,10 @@ export default function CreateVaultForm({
             <span className="font-medium text-[#151615]">
               Require Proof-of-Possession (Strict v3.2.4 PoP)
             </span>{" "}
-            — Enforces <span className="font-mono">possessionProven == true</span> from
-            precompile <span className="font-mono">0x…0a02</span>. Leave unchecked if your
-            testnet key was registered without PoP.
+            — Enforces{" "}
+            <span className="font-mono">possessionProven == true</span> from
+            precompile <span className="font-mono">0x…0a02</span>. Leave
+            unchecked if your testnet key was registered without PoP.
           </span>
         </label>
 
@@ -389,7 +428,9 @@ export default function CreateVaultForm({
       {/* Right Context Column: Plain-Language Security Summary */}
       <aside className="lg:col-span-4 rounded-2xl bg-[#2C3426] text-[#FAF9F5] p-6 space-y-5">
         <div>
-          <p className="text-xs text-[#EFF2E9]/70">How Brankass protects this vault</p>
+          <p className="text-xs text-[#EFF2E9]/70">
+            How Brankass protects this vault
+          </p>
           <h4 className="mt-1.5 font-serif italic text-[28px] leading-tight">
             Three native layers
           </h4>
@@ -408,15 +449,17 @@ export default function CreateVaultForm({
             <span className="block font-semibold text-[#FAF9F5]">
               02. On-Chain Key Status Gate (0x…0a02)
             </span>
-            <span className="font-mono">BrankassVault.createVault</span> queries QoreChain&apos;s
-            precompile directly in Solidity and rejects accounts without an ML-DSA-87 key.
+            <span className="font-mono">BrankassVault.createVault</span> queries
+            QoreChain&apos;s precompile directly in Solidity and rejects
+            accounts without an ML-DSA-87 key.
           </li>
           <li>
             <span className="block font-semibold text-[#FAF9F5]">
               03. ML-DSA-87 Emergency Veto (0x…0a01)
             </span>
-            If a classical key leaks during Q-Day, your downloaded veto keyfile rescues funds
-            on-chain by verifying a 4,627-byte ML-DSA-87 signature in Solidity.
+            If a classical key leaks during Q-Day, your downloaded veto keyfile
+            rescues funds on-chain by verifying a 4,627-byte ML-DSA-87 signature
+            in Solidity.
           </li>
         </ol>
       </aside>

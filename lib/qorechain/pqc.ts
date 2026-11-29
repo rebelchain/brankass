@@ -3,6 +3,7 @@ import {
   type Address,
   type Hex,
   encodePacked,
+  getAddress,
   hexToBytes,
   keccak256,
   toHex,
@@ -58,14 +59,16 @@ export function generateVetoKeyFile(seed?: Uint8Array): VetoKeyFile {
  * and passes into QoreChain's PQC Verify precompile (0x...0a01).
  */
 export function buildVetoMessageHex(params: VetoMessageParams): Hex {
+  const normalizedContract = getAddress(params.contractAddress.toLowerCase());
+  const normalizedRecovery = getAddress(params.recoveryAddress.toLowerCase());
   return encodePacked(
     ["string", "uint256", "address", "uint256", "address", "uint256"],
     [
       "BRANKASS-VETO-V1|",
       BigInt(params.chainId),
-      params.contractAddress,
+      normalizedContract,
       params.vaultId,
-      params.recoveryAddress,
+      normalizedRecovery,
       params.nonce,
     ],
   );
@@ -94,7 +97,10 @@ export function verifyVetoSignature(
     const pk = hexToBytes(publicKeyHex);
     const sig = hexToBytes(signatureHex);
     const msg = hexToBytes(messageHex);
-    if (pk.length !== ML_DSA_87_PUBKEY_BYTES || sig.length !== ML_DSA_87_SIGNATURE_BYTES) {
+    if (
+      pk.length !== ML_DSA_87_PUBKEY_BYTES ||
+      sig.length !== ML_DSA_87_SIGNATURE_BYTES
+    ) {
       return false;
     }
     return mldsa87.verify(pk, msg, sig);
@@ -136,6 +142,7 @@ export function parseVetoKeyFile(rawJson: string): VetoKeyFile {
     publicKeyHex: parsed.publicKeyHex,
     secretKeyHex: parsed.secretKeyHex,
     pubkeyKeccakHash,
-    pubkeyShake256Hash: parsed.pubkeyShake256Hash || toHex(pubkeyHash(pkBytes, 32)),
+    pubkeyShake256Hash:
+      parsed.pubkeyShake256Hash || toHex(pubkeyHash(pkBytes, 32)),
   };
 }

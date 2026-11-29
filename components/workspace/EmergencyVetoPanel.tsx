@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { type Address, type Hex, isAddress } from "viem";
+import { type Address, type Hex, getAddress, isAddress } from "viem";
 import {
   CheckCircle2,
   ExternalLink,
@@ -44,7 +44,9 @@ interface EmergencyVetoPanelProps {
   contractAddress: Address | "";
   sandboxDemoKey: VetoKeyFile;
   isSubmitting: boolean;
-  onExecuteVeto: (payload: VetoExecutionPayload) => Promise<{ txHash: Hex } | null>;
+  onExecuteVeto: (
+    payload: VetoExecutionPayload,
+  ) => Promise<{ txHash: Hex } | null>;
 }
 
 export default function EmergencyVetoPanel({
@@ -63,11 +65,11 @@ export default function EmergencyVetoPanel({
   const [selectedId, setSelectedId] = useState<string>(
     initialVaultId
       ? initialVaultId.toString()
-      : vetoableVaults[0]?.id.toString() ?? "",
+      : (vetoableVaults[0]?.id.toString() ?? ""),
   );
   const [loadedKey, setLoadedKey] = useState<VetoKeyFile | null>(null);
   const [recoveryAddress, setRecoveryAddress] = useState<string>(
-    "0x99F2a8B7c6D5E4f3A2b1C0d9E8f7A6b5C4d3E2f1",
+    "0x99F2A8b7C6D5e4F3a2b1C0d9e8F7A6B5c4D3e2F1",
   );
   const [parseError, setParseError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<{
@@ -79,7 +81,9 @@ export default function EmergencyVetoPanel({
   } | null>(null);
 
   const selectedVault =
-    vetoableVaults.find((v) => v.id.toString() === selectedId) ?? vetoableVaults[0] ?? null;
+    vetoableVaults.find((v) => v.id.toString() === selectedId) ??
+    vetoableVaults[0] ??
+    null;
 
   const keyMatchesVault =
     Boolean(loadedKey && selectedVault) &&
@@ -95,7 +99,9 @@ export default function EmergencyVetoPanel({
       const parsed = parseVetoKeyFile(text);
       setLoadedKey(parsed);
     } catch (err) {
-      setParseError(err instanceof Error ? err.message : "Could not read veto keyfile.");
+      setParseError(
+        err instanceof Error ? err.message : "Could not read veto keyfile.",
+      );
     }
   }
 
@@ -104,7 +110,9 @@ export default function EmergencyVetoPanel({
     setParseError(null);
 
     if (!selectedVault) {
-      setParseError("No active vault with an armed ML-DSA-87 veto key is selected.");
+      setParseError(
+        "No active vault with an armed ML-DSA-87 veto key is selected.",
+      );
       return;
     }
     if (!loadedKey) {
@@ -117,59 +125,67 @@ export default function EmergencyVetoPanel({
       );
       return;
     }
-    if (!isAddress(recoveryAddress.trim())) {
+    const rawRecovery = recoveryAddress.trim();
+    if (!isAddress(rawRecovery, { strict: false })) {
       setParseError("Enter a valid 0x recovery destination address.");
       return;
     }
+    const normalizedRecovery = getAddress(rawRecovery.toLowerCase());
 
     const targetContract =
-      mode === "sandbox"
-        ? SANDBOX_CONTRACT
-        : (contractAddress as Address);
+      mode === "sandbox" ? SANDBOX_CONTRACT : (contractAddress as Address);
 
     if (mode === "live" && !targetContract) {
       setParseError("Set your deployed BrankassVault contract address first.");
       return;
     }
 
-    const messageHex = buildVetoMessageHex({
-      chainId: DIANA_CHAIN_ID,
-      contractAddress: targetContract,
-      vaultId: selectedVault.id,
-      recoveryAddress: recoveryAddress.trim() as Address,
-      nonce: selectedVault.vetoNonce,
-    });
-
-    // Real deterministic FIPS-204 ML-DSA-87 signature (4,627 bytes) via @qorechain/pqc
-    const signatureHex = signVetoMessage(loadedKey.secretKeyHex, messageHex);
-
-    // Local cryptographic pre-flight verification before spending gas
-    const localValid = verifyVetoSignature(
-      loadedKey.publicKeyHex,
-      signatureHex,
-      messageHex,
-    );
-    if (!localValid) {
-      setParseError("Local ML-DSA-87 self-verification failed.");
-      return;
-    }
-
-    const result = await onExecuteVeto({
-      vaultId: selectedVault.id,
-      pubkeyHex: loadedKey.publicKeyHex,
-      signatureHex,
-      recoveryAddress: recoveryAddress.trim() as Address,
-      messageHex,
-    });
-
-    if (result) {
-      setReceipt({
-        txHash: result.txHash,
+    try {
+      const messageHex = buildVetoMessageHex({
+        chainId: DIANA_CHAIN_ID,
+        contractAddress: targetContract,
         vaultId: selectedVault.id,
-        messageHex,
-        signatureHex,
-        recoveryAddress: recoveryAddress.trim() as Address,
+        recoveryAddress: normalizedRecovery,
+        nonce: selectedVault.vetoNonce,
       });
+
+      // Real deterministic FIPS-204 ML-DSA-87 signature (4,627 bytes) via @qorechain/pqc
+      const signatureHex = signVetoMessage(loadedKey.secretKeyHex, messageHex);
+
+      // Local cryptographic pre-flight verification before spending gas
+      const localValid = verifyVetoSignature(
+        loadedKey.publicKeyHex,
+        signatureHex,
+        messageHex,
+      );
+      if (!localValid) {
+        setParseError("Local ML-DSA-87 self-verification failed.");
+        return;
+      }
+
+      const result = await onExecuteVeto({
+        vaultId: selectedVault.id,
+        pubkeyHex: loadedKey.publicKeyHex,
+        signatureHex,
+        recoveryAddress: normalizedRecovery,
+        messageHex,
+      });
+
+      if (result) {
+        setReceipt({
+          txHash: result.txHash,
+          vaultId: selectedVault.id,
+          messageHex,
+          signatureHex,
+          recoveryAddress: normalizedRecovery,
+        });
+      }
+    } catch (err) {
+      setParseError(
+        err instanceof Error
+          ? err.message
+          : "ML-DSA-87 signing or verification failed.",
+      );
     }
   }
 
@@ -185,25 +201,28 @@ export default function EmergencyVetoPanel({
             Quantum Emergency Veto (Q-Day Drill)
           </h3>
           <p className="mt-1 text-sm text-[#696C64]">
-            If your classical ECDSA key leaks while an EVM window is open, sign a
-            domain-separated rescue order with your offline{" "}
+            If your classical ECDSA key leaks while an EVM window is open, sign
+            a domain-separated rescue order with your offline{" "}
             <span className="font-mono text-[#151615]">ML-DSA-87</span> key.{" "}
-            <span className="font-mono text-[#151615]">BrankassVault</span> verifies the
-            4,627-byte signature on-chain via precompile{" "}
-            <span className="font-mono text-[#151615]">0x…0a01</span> and transfers all
-            funds immediately to your safe recovery address.
+            <span className="font-mono text-[#151615]">BrankassVault</span>{" "}
+            verifies the 4,627-byte signature on-chain via precompile{" "}
+            <span className="font-mono text-[#151615]">0x…0a01</span> and
+            transfers all funds immediately to your safe recovery address.
           </p>
         </div>
 
         {/* Step 1: Pick Vault */}
         <div>
-          <label htmlFor="veto-vault" className="block text-xs font-medium text-[#151615]">
+          <label
+            htmlFor="veto-vault"
+            className="block text-xs font-medium text-[#151615]"
+          >
             01. Select armed vault
           </label>
           {vetoableVaults.length === 0 ? (
             <p className="mt-2 text-xs text-[#696C64]">
-              No active vaults with an ML-DSA-87 veto key found. Create a vault with a
-              generated veto key first.
+              No active vaults with an ML-DSA-87 veto key found. Create a vault
+              with a generated veto key first.
             </p>
           ) : (
             <select
@@ -214,16 +233,17 @@ export default function EmergencyVetoPanel({
             >
               {vetoableVaults.map((v) => (
                 <option key={v.id.toString()} value={v.id.toString()}>
-                  Vault #{v.id.toString()} — {v.label || v.mode} ({formatQorFromWei(v.amount)}{" "}
-                  QOR)
+                  Vault #{v.id.toString()} — {v.label || v.mode} (
+                  {formatQorFromWei(v.amount)} QOR)
                 </option>
               ))}
             </select>
           )}
           {selectedVault && (
             <div className="mt-2 font-mono text-[11px] text-[#696C64]">
-              On-chain vetoPubkeyHash: {shortenAddress(selectedVault.vetoPubkeyHash, 14, 10)} ·
-              Nonce: {selectedVault.vetoNonce.toString()}
+              On-chain vetoPubkeyHash:{" "}
+              {shortenAddress(selectedVault.vetoPubkeyHash, 14, 10)} · Nonce:{" "}
+              {selectedVault.vetoNonce.toString()}
             </div>
           )}
         </div>
@@ -258,7 +278,9 @@ export default function EmergencyVetoPanel({
                   : "Choose brankass-veto-key-*.json from your device"}
               </span>
             </div>
-            <span className="text-xs font-medium text-[#696C64] shrink-0">Browse</span>
+            <span className="text-xs font-medium text-[#696C64] shrink-0">
+              Browse
+            </span>
             <input
               type="file"
               accept=".json,application/json"
@@ -309,11 +331,14 @@ export default function EmergencyVetoPanel({
 
         <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
           <div className="text-xs text-[#696C64] font-mono tabular-nums">
-            Signature: {ML_DSA_87_SIGNATURE_BYTES.toLocaleString()} bytes · ~90k precompile gas
+            Signature: {ML_DSA_87_SIGNATURE_BYTES.toLocaleString()} bytes · ~90k
+            precompile gas
           </div>
           <button
             type="submit"
-            disabled={isSubmitting || !selectedVault || !loadedKey || !keyMatchesVault}
+            disabled={
+              isSubmitting || !selectedVault || !loadedKey || !keyMatchesVault
+            }
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#2C3426] text-[#FAF9F5] text-sm font-semibold hover:bg-[#1f261b] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
           >
             <ShieldAlert className="w-4 h-4 text-[#FA7F62]" />
@@ -332,7 +357,8 @@ export default function EmergencyVetoPanel({
               <span className="font-semibold text-[#16A34A] inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>
-                  Vault #{receipt.vaultId.toString()} rescued — ML-DSA-87 verified
+                  Vault #{receipt.vaultId.toString()} rescued — ML-DSA-87
+                  verified
                 </span>
               </span>
               {mode === "live" && (
@@ -372,16 +398,16 @@ export default function EmergencyVetoPanel({
           </h4>
         </div>
         <p className="text-xs leading-relaxed text-[#696C64]">
-          On standard Ethereum, verifying a 4,627-byte FIPS-204 ML-DSA-87 signature in
-          Solidity exceeds block gas limits, forcing projects to rely on off-chain ZK
-          provers and custom wallet snaps.
+          On standard Ethereum, verifying a 4,627-byte FIPS-204 ML-DSA-87
+          signature in Solidity exceeds block gas limits, forcing projects to
+          rely on off-chain ZK provers and custom wallet snaps.
         </p>
         <p className="text-xs leading-relaxed text-[#696C64]">
           On QoreChain Diana Testnet, precompile{" "}
-          <span className="font-mono text-[#151615]">0x…0a01</span> verifies the raw
-          ML-DSA-87 signature natively in ~90,000 gas—and Brankass discards both the
-          2,592-byte public key and 4,627-byte signature after verification so contract
-          state stays tiny.
+          <span className="font-mono text-[#151615]">0x…0a01</span> verifies the
+          raw ML-DSA-87 signature natively in ~90,000 gas—and Brankass discards
+          both the 2,592-byte public key and 4,627-byte signature after
+          verification so contract state stays tiny.
         </p>
         <div className="pt-3 border-t border-[#151615]/10 text-[11px] font-mono text-[#151615] space-y-1">
           <div>Domain: BRANKASS-VETO-V1</div>
