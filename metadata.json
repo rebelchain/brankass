@@ -1,0 +1,6 @@
+{
+  "name": "Brankass",
+  "description": "Quantum-safe time-lock, dead man's switch, and on-chain ML-DSA-87 emergency veto vaults built natively on QoreChain.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
