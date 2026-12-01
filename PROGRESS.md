@@ -1,0 +1,70 @@
+# PROGRESS (checkpoint kerja)
+
+Deadline: **2 Des 2026 23:59 UTC**. Status: VERIFIED / IMPLEMENTED-UNTESTED / MOCKED / ROADMAP.
+Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]" hanya jika ada bukti.
+
+## Keputusan Azhar (1 Des 2026)
+1. Lanjut dengan cut scope; core path Quantum Pass dulu.
+2. Akun testnet sudah ada, sudah ada QOR dari faucet, key ML-DSA-87 sudah terdaftar (belum diverifikasi on-chain oleh agent).
+3. Agent boleh membaca docs.qorechain.io & build.qorechain.io via browser.
+4. Commit 29 Nov dibuat AI Studio dalam satu sesi; dijelaskan jujur di AI_USAGE.md.
+5. Hapus sisa AI Studio (`@google/genai`, `firebase-tools`, `metadata.json`).
+6. Deploy frontend: Vercel.
+7. Repo publik: https://github.com/rebelchain/brankass
+
+## Checklist step-by-step
+
+### FASE 0 - Recon [x] (VERIFIED)
+- [x] Node 22.23.5 + npm 10.9.9 via nvm (WSL awalnya Node 18, tanpa npm)
+- [x] `npm install` (1054 paket), `typecheck`, `lint`, `compile` (23 ABI, 7898 byte, artifact identik), `next build` semua hijau
+- [x] Scan secret tree + history (grep): bersih, hanya placeholder nol di `.env.example`
+- Temuan: 13 commit semua 29 Nov 22:36-22:58 WIB; tidak ada test; PROOF.md semua `[PENDING_DEPLOY]`; scaffold create-qorechain-dapp tidak terbukti; klaim precompile "verified" tidak terbukti.
+
+### FASE 1 - Verdict [x] LANJUT DENGAN CUT SCOPE (disetujui Azhar)
+
+### FASE 1.5 - Cleanup AI Studio
+- [x] 1.5.1 (VERIFIED: typecheck + next build hijau setelah cleanup) Hapus `@google/genai`, `firebase-tools`, `metadata.json`, var `.env.example` yang tidak dipakai. Gate: build tetap hijau. Commit+push.
+- [x] 1.5.2 Tambah `tsconfig.tsbuildinfo` ke `.gitignore`, commit `package-lock.json`.
+- [ ] 1.5.3 Rapikan `PROGRESS.md` ke root (docs/PROGRESS.md lama dihapus saat Fase 2).
+
+### FASE 2 - Audit docs vs code
+- [ ] 2.1 Tabel klaim | lokasi | status | tindakan untuk README, docs/*, PROOF, LIMITS, THREAT_MODEL
+- [ ] 2.2 Perbaiki klaim (Solidity 0.8.24 vs 0.8.39, Node >=20, "verified" precompile, "Done" checklist)
+- [ ] 2.3 Putuskan nasib PROOF/LIMITS/THREAT_MODEL (gabung ke README/SECURITY.md bila perlu)
+- [ ] 2.4 Buat AI_USAGE.md jujur
+- GATE 2: tidak ada klaim yang bertentangan dengan kode
+
+### FASE 3 - Alignment SDK & create-qorechain-dapp
+- [ ] 3.1 Baca docs resmi (browser subagent sedang berjalan)
+- [ ] 3.2 `npx create-qorechain-dapp ref-app` di folder sementara, diff dengan Brankass
+- [ ] 3.3 Migrasi dependency/struktur yang perlu (tanpa menimpa kode Brankass)
+- [ ] 3.4 Verifikasi versi SDK/kit & API call sesuai docs
+- GATE 3: build bersih di WSL
+
+### FASE 4 - Core path Quantum Pass (P0)
+- [ ] 4.1 Cek status akun & key PQC via REST (read-only)
+- [ ] 4.2 Satu hybrid-signed tx dari alur nyata aplikasi (tx.bankSend atau MsgOpenEVMWindow, sesuai docs)
+- [ ] 4.3 Catat qor1..., tx hash, link explorer di PROOF.md
+- GATE 4: tx hash terlihat di explorer
+
+### FASE 5 - MVP + test
+- [ ] 5.1 Unit test kontrak/helper, 5.2 edge case (saldo kurang, key belum terdaftar, jaringan salah, wallet reject, RPC timeout, input invalid), 5.3 e2e dengan qorex-wallet-mock bila relevan
+- GATE 5: semua test hijau
+
+### FASE 6 - Deploy Vercel
+- [ ] 6.1 Env di Vercel, 6.2 smoke test URL live
+- GATE 6: alur utama jalan di URL live
+
+### FASE 7 - Polish & demo
+- [ ] state loading/error/empty, mobile, link explorer; skrip video 3 menit; outline pitch
+
+### FASE 8 - Paket submission
+- [ ] README final, AI_USAGE, cek final (repo publik, LICENSE terdeteksi, no secret, build dari clone baru, link hidup)
+
+## Tugas Azhar (manual)
+Registrasi build.qorechain.io (GitHub, X, QoreX), instal GitHub App QoreChain Build, buat project di build.qorechain.io/projects/new (Quantum Pass), rekam video <= 3 menit, cover image, repo tetap public sebelum deadline.
+
+## Log
+| Waktu UTC | Step | Bukti |
+| --- | --- | --- |
+| 12:05 | Fase 0 | lihat checklist di atas |
