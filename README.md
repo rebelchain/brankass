@@ -1,40 +1,25 @@
 # Brankass
 
+[![Built on QoreChain](https://img.shields.io/badge/Built%20on-QoreChain-7C3AED.svg)](https://build.qorechain.io/p/brankass)
+[![verify](https://github.com/rebelchain/brankass/actions/workflows/verify.yml/badge.svg)](https://github.com/rebelchain/brankass/actions/workflows/verify.yml)
+[![network: diana testnet](https://img.shields.io/badge/network-diana%20testnet%20(9800)-FA7F62.svg)](https://explore.qore.network)
+[![license: MIT](https://img.shields.io/badge/license-MIT-3B82F6.svg)](LICENSE)
+
+**A non-custodial time-lock, inheritance, and ML-DSA-87 emergency veto vault on QoreChain.** Brankass locks native `QOR` inside an immutable Solidity contract on `qorechain-diana`, gates vault creation on an on-chain post-quantum key check (`0x...0a02`), and lets any account rescue an active vault with a 4,627-byte FIPS-204 signature verified directly in the EVM (`0x...0a01`).
+
+[Live app](https://brankass.vercel.app) · [Workspace](https://brankass.vercel.app/app) · [Evidence](PROOF.md) · [Verify it yourself](#verify-it-yourself) · [Threat model](THREAT_MODEL.md) · Track: Quantum Pass
+
 ![Brankass](docs/cover.jpg)
 
-[![verify](https://github.com/rebelchain/brankass/actions/workflows/verify.yml/badge.svg)](https://github.com/rebelchain/brankass/actions/workflows/verify.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-151615.svg)](LICENSE)
-[![Network: QoreChain Diana Testnet](https://img.shields.io/badge/QoreChain-Diana%20Testnet%20(9800)-FA7F62.svg)](https://explore.qore.network)
-[![Track: Quantum Pass](https://img.shields.io/badge/Build%20Before%20Q--Day-Quantum%20Pass-2C3426.svg)](https://build.qorechain.io)
-
-> **Quantum-safe time-lock, inheritance, and on-chain ML-DSA-87 emergency veto vaults built natively on QoreChain.**
-> **[Live App (`brankass.vercel.app`)](https://brankass.vercel.app)** · **[On-Chain Evidence (`PROOF.md`)](PROOF.md)** · **[Verify in ~12s (`scripts/verify.sh`)](#verify-it-yourself)** · **[Threat Model](THREAT_MODEL.md)**
-
-Brankass is a zero-backend, pure on-chain vault dApp engineered for **Build Before Q-Day: The QoreChain Developer Fest** (*Quantum Pass* track). It locks native `QOR` in either a fixed **Time-Lock** or a **Dead Man's Switch** inheritance vault, verifies at creation time that the owner holds a registered post-quantum key on QoreChain (`0x...0a02`), and allows any account or relayer to execute a **Quantum Emergency Veto** backed by a real 4,627-byte FIPS-204 **ML-DSA-87** signature verified directly on-chain (`0x...0a01`) if the owner's classical ECDSA key is ever compromised.
-
----
-
-## Table of Contents
-
-- [The Problem](#the-problem)
-- [How It Works](#how-it-works)
-- [Verify It Yourself](#verify-it-yourself)
-- [Trust Model](#trust-model)
-- [Built on QoreChain](#built-on-qorechain)
-- [Deployments & Evidence](#deployments--evidence)
-- [Quick Start](#quick-start)
-- [Codemap](#codemap)
-- [Quantum Pass Checklist & Feature Status](#quantum-pass-checklist--feature-status)
-- [Credits & License](#credits--license)
+**Contents:** [The Problem](#the-problem) · [How It Works](#how-it-works) · [Verify It Yourself](#verify-it-yourself) · [Trust Model](#trust-model) · [Built on QoreChain](#built-on-qorechain) · [Deployments & Evidence](#deployments--evidence) · [Quick Start](#quick-start) · [Codemap](#codemap) · [Checklist](#quantum-pass-checklist--feature-status) · [License](#credits--license)
 
 ---
 
 ## The Problem
 
-Long-horizon crypto custody faces two simultaneous failure modes:
+Self-custody over long time horizons has an unresolved tension. If you hold funds in a plain wallet and lose access to your keys, the balance is gone for good. Standard smart-contract time-locks and dead man's switches solve the inactivity side of that problem, allowing a designated beneficiary to step in once a deadline passes without a check-in.
 
-1. **Key loss or owner incapacitation.** Self-custodied funds in standard EOAs have no native recovery or inheritance path. If the owner disappears, assets are permanently lost.
-2. **Q-Day classical key compromise.** Standard time-lock and inheritance contracts rely solely on classical `secp256k1` signatures. If a fault-tolerant quantum computer recovers an owner's ECDSA private key before a vault matures, the attacker can impersonate the owner, cancel the vault, or hijack funds—and the legitimate owner has no post-quantum override mechanism on standard EVM chains.
+The catch is that classical EVM vaults still rely on `secp256k1` as their sole root of authority. If an owner's ECDSA key is leaked, or eventually recovered by a quantum attacker before a vault matures, that attacker can impersonate the owner, cancel the vault, or redirect the funds. On a standard EVM chain there is no post-quantum override that lets the legitimate owner intervene. Brankass uses QoreChain's native `0x...0a02` and `0x...0a01` precompiles so vault creation requires a registered ML-DSA-87 key and any active vault can be swept to a clean recovery address with an offline 4,627-byte FIPS-204 signature, even if the classical wallet is already compromised.
 
 ---
 
