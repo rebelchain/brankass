@@ -8,7 +8,7 @@ The product itself calls no AI model. The Solidity vault contract, browser ML-DS
 
 | Area | Agent's part | Team's part |
 |---|---|---|
-| Smart contract (`contracts/`) | Initial `BrankassVault.sol` draft, `IQorePQC.sol` 4-tuple precompile interface (`0x...0a01`, `0x...0a02`), compiler script (`scripts/compile.mjs`) | Vault rules (Time-Lock, Dead Man's Switch, pay-to-pubkey-hash emergency veto), immutability decision, live deployment approval |
+| Smart contract (`contracts/`) | Initial `BrankassVault.sol` draft, `IQorePQC.sol` 4-tuple precompile interface (`0x...0a01`, `0x...0a02`), compiler script (`scripts/compile.ts`) | Vault rules (Time-Lock, Dead Man's Switch, pay-to-pubkey-hash emergency veto), immutability decision, live deployment approval |
 | QoreChain integration & PQC (`lib/qorechain/`) | Browser FIPS-204 ML-DSA-87 keygen/signing/SHAKE-256 (`@qorechain/pqc`), EIP-6963 QoreX adapter, REST/EVM PQC status queries, hybrid `MsgSend` check-in | QoreX wallet testing on Diana Testnet, discovery of `QOREX_REFUSED_TYPE_URLS`, approval of every live signed transaction |
 | Web app & workspace (`app/`, `components/`) | Editorial landing page (`/`), dual-mode workspace (`/app`), relayer veto lookup, browser-direct QoreX contract deployer, self-hosted `next/font/local` setup | Visual direction, layout review across desktop views, sandbox vs. live UX decisions, Vercel deployment |
 | Verification, tests & CI (`scripts/`, `tests/`, `.github/`) | 11 unit/edge-case tests (`tests/brankass.test.ts`), live precompile check (`scripts/verify-precompiles.ts`), 14-claim verifier (`scripts/verify.sh`), hygiene guard (`scripts/check-hygiene.mjs`), GitHub Actions CI | Review of test coverage, running and verifying live testnet transactions and explorer receipts |

@@ -20,7 +20,7 @@ All gas figures below were measured on `qorechain-diana` (`v3.2.10`, EVM Chain I
 | Limit | Value | Source |
 |---|---|---|
 | Contract runtime bytecode | 7,862 bytes (immutable; no admin, pause, or proxy) | `contracts/BrankassVault.sol`; `PROOF.md` (block `11087939`) |
-| Solidity compiler & EVM target | `solc 0.8.39`, `pragma solidity ^0.8.24`, EVM version `paris` | `scripts/compile.mjs`; `contracts/BrankassVault.artifact.ts` |
+| Solidity compiler & EVM target | `solc 0.8.39`, `pragma solidity ^0.8.24`, EVM version `paris` | `scripts/compile.ts`; `contracts/BrankassVault.artifact.ts` |
 | Lock / heartbeat duration bounds | `60 s` minimum, `3,650 days` (10 years) maximum | `contracts/BrankassVault.sol` (`MIN_DURATION`, `MAX_DURATION`) |
 | Supported asset | Native `QOR` (`msg.value`) only; no ERC-20 or ERC-721 | `contracts/BrankassVault.sol` (`createVault`) |
 | Partial withdrawals / top-ups | Not supported; each vault settles atomically to `CLAIMED`, `CANCELLED`, or `VETOED` | `contracts/BrankassVault.sol` (`VaultStatus`) |
