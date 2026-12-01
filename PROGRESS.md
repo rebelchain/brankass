@@ -102,7 +102,11 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
   - `quantumEmergencyVeto` (Vault #1, `0x...0a01` ML-DSA-87 verify): `0xf8b97f726f1085b1816ceb369efcdb860ab775fb7bb0ce64faa9ab04b794bf8e` (block `11093002`, `gasUsed: 302,768`, `status: VETOED`, `vetoNonce: 1`)
 
 ### FASE 8 - Paket submission
-- [ ] README final, AI_USAGE, cek final (repo publik, LICENSE terdeteksi, no secret, build dari clone baru, link hidup)
+- [x] Vault #2 `createVault` (`0x57d5744a...4db5b26`, block `11094834`) + `claim` (`0xcaf40cf5...9f73e37`, block `11094880`, `44,960` gas) VERIFIED di `PROOF.md` (commit `84e6253`).
+- [x] Fix relayer veto vault discovery (`1..vaultCount` + Lookup Vault ID), empty live recovery safety default, dan mismatch icon + tambah unit test `11/11` (commit `d98417d`).
+- [x] Hapus dead code (`hooks/use-mobile.ts`, `.eslintrc.json`), tambah `.nvmrc`, aktifkan strict ESLint di `next.config.ts` (commit `bc7f359`).
+- [x] Tambah `scripts/verify.sh` (`14/14 checks passed` tanpa install), `scripts/check-hygiene.mjs`, dan `.github/workflows/verify.yml` CI (commit `f166b48`).
+- [x] Polish final `README.md` (*Verify It Yourself*, *Codemap*, CI badge), `docs/DESIGN.md`, dan `AI_USAGE.md`; seluruh cek final lolos.
 
 ## Tugas Azhar (manual)
 Registrasi build.qorechain.io (GitHub, X, QoreX), instal GitHub App QoreChain Build, buat project di build.qorechain.io/projects/new (Quantum Pass), rekam video <= 3 menit, cover image, repo tetap public sebelum deadline.

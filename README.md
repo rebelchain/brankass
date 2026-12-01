@@ -2,11 +2,13 @@
 
 ![Brankass](docs/cover.jpg)
 
+[![verify](https://github.com/rebelchain/brankass/actions/workflows/verify.yml/badge.svg)](https://github.com/rebelchain/brankass/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-151615.svg)](LICENSE)
 [![Network: QoreChain Diana Testnet](https://img.shields.io/badge/QoreChain-Diana%20Testnet%20(9800)-FA7F62.svg)](https://explore.qore.network)
 [![Track: Quantum Pass](https://img.shields.io/badge/Build%20Before%20Q--Day-Quantum%20Pass-2C3426.svg)](https://build.qorechain.io)
 
 > **Quantum-safe time-lock, inheritance, and on-chain ML-DSA-87 emergency veto vaults built natively on QoreChain.**
+> **[Live App (`brankass.vercel.app`)](https://brankass.vercel.app)** · **[On-Chain Evidence (`PROOF.md`)](PROOF.md)** · **[Verify in ~12s (`scripts/verify.sh`)](#verify-it-yourself)** · **[Threat Model](THREAT_MODEL.md)**
 
 Brankass is a zero-backend, pure on-chain vault dApp engineered for **Build Before Q-Day: The QoreChain Developer Fest** (*Quantum Pass* track). It locks native `QOR` in either a fixed **Time-Lock** or a **Dead Man's Switch** inheritance vault, verifies at creation time that the owner holds a registered post-quantum key on QoreChain (`0x...0a02`), and allows any account or relayer to execute a **Quantum Emergency Veto** backed by a real 4,627-byte FIPS-204 **ML-DSA-87** signature verified directly on-chain (`0x...0a01`) if the owner's classical ECDSA key is ever compromised.
 
@@ -16,11 +18,12 @@ Brankass is a zero-backend, pure on-chain vault dApp engineered for **Build Befo
 
 - [The Problem](#the-problem)
 - [How It Works](#how-it-works)
+- [Verify It Yourself](#verify-it-yourself)
 - [Trust Model](#trust-model)
 - [Built on QoreChain](#built-on-qorechain)
 - [Deployments & Evidence](#deployments--evidence)
 - [Quick Start](#quick-start)
-- [Repository Layout](#repository-layout)
+- [Codemap](#codemap)
 - [Quantum Pass Checklist & Feature Status](#quantum-pass-checklist--feature-status)
 - [Credits & License](#credits--license)
 
@@ -58,6 +61,31 @@ flowchart LR
    - **Time-Lock (`VaultMode.TIMELOCK`)**: Locks native `QOR` until a fixed maturity timestamp (`60s` minimum for rapid testnet demos up to `10 years`).
    - **Dead Man's Switch (`VaultMode.DEADMAN`)**: Requires periodic `heartbeat(vaultId)` check-ins from the owner. If the owner stops checking in past the interval, the designated beneficiary can call `claim(vaultId)`.
 3. **Pay-to-Pubkey-Hash Emergency Veto (`0x...0a01`)**: At vault creation, the owner commits only a 32-byte `keccak256(mlDsa87Pubkey)` hash on-chain (keeping storage footprint minimal). If their classical ECDSA key is ever exposed, they sign a domain-separated rescue message offline using their **ML-DSA-87** veto key (`@qorechain/pqc`). **Any account or relayer** can submit `quantumEmergencyVeto(vaultId, pubkey, signature, recoveryAddress)`—`BrankassVault` verifies `keccak256(pubkey) == vetoPubkeyHash`, validates the 4,627-byte signature on-chain via precompile `0x...0a01`, discards the signature without writing it to storage, and immediately sweeps funds to `recoveryAddress`.
+
+---
+
+## Verify It Yourself
+
+No `npm install`, wallet, or private key required. One command queries `api-testnet.qore.host`, `evm-testnet.qore.host`, and `brankass.vercel.app` using only `python3` stdlib to re-verify all 14 live claims in ~12 seconds:
+
+```bash
+git clone https://github.com/rebelchain/brankass && cd brankass
+bash scripts/verify.sh
+```
+
+```text
+  [PASS] 01. Network endpoints (qorechain-diana / 9800) — cosmos=qorechain-diana, evmChainId=9800
+  [PASS] 02. Deployer ML-DSA-87 key & PoP on REST — algorithm=dilithium5, possession_proven=true
+  [PASS] 04. Hybrid MsgOpenEVMWindow tx (87C43CA7...E0BCE36) — height=11087795, pqc_hybrid_verify=verified
+  [PASS] 05. App Hybrid Check-In MsgSend tx (55070CA9...7B45F0) — height=11092234, pqc_hybrid_verify=verified
+  [PASS] 06. BrankassVault deployment & bytecode (0x9ee6...b7b2) — block=11087939, runtimeBytes=7862
+  [PASS] 07. Live contract -> precompile 0x0a02 getAccountPqcStatus — registered=true, algorithmId=1, possessionProven=true
+  [PASS] 11. Vault #1 ML-DSA-87 quantumEmergencyVeto via 0x0a01 (0xf8b97f...bf8e) — block=11093002, gasUsed=302,768, vaultStatus=VETOED(3)
+  [PASS] 13. Vault #2 maturity claim (0xcaf40c...73e37) — block=11094880, gasUsed=44,960, vaultStatus=CLAIMED(1)
+  ...
+Summary: 14/14 checks passed in 12.4s
+ALL CHECKS PASSED
+```
 
 ---
 
@@ -101,9 +129,10 @@ Live verified artifacts on **QoreChain Diana Testnet (`qorechain-diana`, Chain I
 - **Deployment EVM Tx**: [`0xebd63095611efc7c0e96f3223b3362401bf78ff34a82b0aa00997ecbd9f26dd6`](https://explore.qore.network/tx/0xebd63095611efc7c0e96f3223b3362401bf78ff34a82b0aa00997ecbd9f26dd6)
 - **Hybrid-Signed `MsgOpenEVMWindow` Tx** (`PQCHybridSignature`, `pqc_hybrid_verify: verified`): [`87C43CA70F78D2311502001F3316EC91611165D874B4ABFD3C6A2A777E0BCE36`](https://explore.qore.network/tx/87C43CA70F78D2311502001F3316EC91611165D874B4ABFD3C6A2A777E0BCE36)
 - **App Hybrid Check-In (`MsgSend`, memo `Brankass: ML-DSA-87 hybrid check-in`)**: [`55070CA9B15C174CA88B976D1FB9561950F96960045728877152FBA6FE7B45F0`](https://explore.qore.network/tx/55070CA9B15C174CA88B976D1FB9561950F96960045728877152FBA6FE7B45F0)
-- **Live `createVault` (`0x...0a02` gate, Vault #1)**: [`0xba48b4572d5f4c0ccc89e717b7b34c46a3edb30c39e72c81f48b42f53bf88fd2`](https://explore.qore.network/tx/0xba48b4572d5f4c0ccc89e717b7b34c46a3edb30c39e72c81f48b42f53bf88fd2)
-- **Live `heartbeat` (Vault #1)**: [`0xc7d161ed9e38e49737c5f2d79df47eb3e9367a84f25ecf89b69f6bdbfec89e2e`](https://explore.qore.network/tx/0xc7d161ed9e38e49737c5f2d79df47eb3e9367a84f25ecf89b69f6bdbfec89e2e)
-- **Live `quantumEmergencyVeto` (`0x...0a01` ML-DSA-87 verify, Vault #1)**: [`0xf8b97f726f1085b1816ceb369efcdb860ab775fb7bb0ce64faa9ab04b794bf8e`](https://explore.qore.network/tx/0xf8b97f726f1085b1816ceb369efcdb860ab775fb7bb0ce64faa9ab04b794bf8e)
+- **Live `createVault` (`0x...0a02` gate, Vault #1)**: [`0xba48b4572d5f4c0ccc89e717b7b34c46a3edb30c39e72c81f48b42f53bf88fd2`](https://explore.qore.network/tx/0xba48b4572d5f4c0ccc89e717b7b34c46a3edb30c39e72c81f48b42f53bf88fd2) (`353,690` gas)
+- **Live `heartbeat` (Vault #1)**: [`0xc7d161ed9e38e49737c5f2d79df47eb3e9367a84f25ecf89b69f6bdbfec89e2e`](https://explore.qore.network/tx/0xc7d161ed9e38e49737c5f2d79df47eb3e9367a84f25ecf89b69f6bdbfec89e2e) (`38,374` gas)
+- **Live `quantumEmergencyVeto` (`0x...0a01` ML-DSA-87 verify, Vault #1)**: [`0xf8b97f726f1085b1816ceb369efcdb860ab775fb7bb0ce64faa9ab04b794bf8e`](https://explore.qore.network/tx/0xf8b97f726f1085b1816ceb369efcdb860ab775fb7bb0ce64faa9ab04b794bf8e) (`302,768` gas)
+- **Live `createVault` + Beneficiary `claim` (Vault #2)**: [`0x57d5744a274d019cc518366f0d7ad5c04cb7021116384c226156674eb4db5b26`](https://explore.qore.network/tx/0x57d5744a274d019cc518366f0d7ad5c04cb7021116384c226156674eb4db5b26) → [`0xcaf40cf541a536f2525f206ea5681034b6c05e15a7ee01179b18868be9f73e37`](https://explore.qore.network/tx/0xcaf40cf541a536f2525f206ea5681034b6c05e15a7ee01179b18868be9f73e37) (`44,960` gas)
 
 Full verification commands and transaction status ledger are recorded in **[PROOF.md](PROOF.md)**.
 
@@ -129,8 +158,9 @@ npm run test:live
 ```
 
 - `npm run compile` compiles `contracts/BrankassVault.sol` (`pragma solidity ^0.8.24` via `solc 0.8.39`, EVM version `paris`) and outputs `contracts/BrankassVault.artifact.ts`.
-- `npm test` runs the 10 automated unit & edge-case tests (`tests/brankass.test.ts`).
+- `npm test` runs the 11 automated unit & edge-case tests (`tests/brankass.test.ts`).
 - `npm run test:live` runs read-only live checks against `0x...0a01` and `0x...0a02` on Diana Testnet.
+- `npm run verify:claims` runs `scripts/verify.sh` to re-check all 14 live claims without dependencies.
 
 ### 2. Run the Web Application
 
@@ -156,29 +186,21 @@ lives in [`apps/scaffold`](apps/scaffold) (`cd apps/scaffold && npm install && n
 
 ---
 
-## Repository Layout
+## Codemap
 
-| Path | Purpose |
-| --- | --- |
-| `contracts/BrankassVault.sol` | Core Time-Lock, Dead Man's Switch & ML-DSA-87 Emergency Veto contract |
-| `contracts/interfaces/IQorePQC.sol` | Typed Solidity interface for QoreChain precompiles `0x...0a01` & `0x...0a02` |
-| `contracts/BrankassVault.artifact.ts` | Generated ABI + bytecode artifact (from `npm run compile`) |
-| `scripts/compile.ts` | `solc` compiler script producing the typed contract artifact |
-| `scripts/deploy.ts` | Diana Testnet (`9800`) deployment & precompile smoke-test script via `@qorechain/evm` |
-| `lib/qorechain/` | Chain config, EIP-6963 QoreX adapter, hybrid EVM window broadcaster, and `@qorechain/pqc` crypto helpers |
-| `lib/sandbox.ts` | Client-side Interactive Sandbox engine with real FIPS-204 ML-DSA-87 verification |
-| `app/` & `components/` | Next.js App Router landing page (`/`) and dual-mode vault workspace (`/app`) |
-| `apps/scaffold/` | Official `create-qorechain-dapp` (`evm-solidity`) reference scaffold |
-| `tests/brankass.test.ts` | Automated unit & edge-case tests (`npm test`, 10/10 passing) |
-| `scripts/verify-precompiles.ts` | Live read-only smoke test for `0x...0a01` & `0x...0a02` (`npm run test:live`) |
-| `PROOF.md` | On-chain deployment ledger & verifiable transaction evidence on `qorechain-diana` |
-| `AI_USAGE.md` | Honest disclosure of AI-assisted workflow and human contributions |
-| `THREAT_MODEL.md` | Quantum & classical adversarial analysis and security boundaries |
-| `LIMITS.md` | Known constraints, testnet scope, and custody assumptions |
-| `PROGRESS.md` | Step-by-step build & verification checkpoint log |
-| `docs/ARCHITECTURE.md` | End-to-end dual-lane Cosmos/EVM architecture and data flow |
-| `docs/SECURITY.md` | Smart contract & browser cryptography security checklist |
-| `docs/DESIGN.md` | Coastal Cliffs editorial design system specification |
+| Path | What lives here | Open first |
+| --- | --- | --- |
+| `contracts/BrankassVault.sol` | Immutable Time-Lock, Dead Man's Switch & ML-DSA-87 Emergency Veto contract (`7,862` runtime bytes) | `_requireOwnerPqcKey` (`0x...0a02`), `quantumEmergencyVeto` (`0x...0a01`) |
+| `contracts/interfaces/IQorePQC.sol` | Typed Solidity interface for QoreChain precompiles `0x...0a01` & `0x...0a02` (v3.2.4 4-tuple) | `pqcVerify`, `pqcKeyStatus` |
+| `lib/qorechain/pqc.ts` | Browser FIPS-204 ML-DSA-87 keygen, deterministic signing, verification & SHAKE-256 note hashing | `generateVetoKeyFile`, `buildVetoMessageHex` |
+| `lib/qorechain/network.ts` | EIP-6963 QoreX discovery, `0x...0a02`/REST PQC inspection, EVM window polling & hybrid `MsgSend` check-in | `fetchAccountPqcStatus`, `sendHybridCheckInViaQorex` |
+| `components/workspace/` | Dual-mode vault workspace (`/app`), public relayer veto lookup, and 1-click QoreX contract deployer | `BrankassWorkspace.tsx`, `EmergencyVetoPanel.tsx` |
+| `scripts/verify.sh` | Zero-install 14-claim live verifier against Diana REST/EVM & `brankass.vercel.app` | `bash scripts/verify.sh` |
+| `scripts/check-hygiene.mjs` | Secret, placeholder, stale-claim, and README link/anchor guard enforced in CI | `npm run check:hygiene` |
+| `tests/brankass.test.ts` | Automated unit & edge-case test suite (`11/11` passing in ~1.3s) | `npm test` |
+| `apps/scaffold/` | Official `create-qorechain-dapp` (`evm-solidity`) reference scaffold | `apps/scaffold/scripts/deploy.ts` |
+| `PROOF.md` & `THREAT_MODEL.md` | Verifiable on-chain ledger, adversarial analysis, [LIMITS.md](LIMITS.md), and [AI_USAGE.md](AI_USAGE.md) | `PROOF.md` |
+| `docs/` | [ARCHITECTURE.md](docs/ARCHITECTURE.md), [SECURITY.md](docs/SECURITY.md), [DESIGN.md](docs/DESIGN.md), [DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | `docs/ARCHITECTURE.md` |
 
 ---
 
@@ -189,11 +211,11 @@ lives in [`apps/scaffold`](apps/scaffold) (`cd apps/scaffold && npm install && n
 | Official `create-qorechain-dapp` (`evm-solidity`) scaffold | **VERIFIED** | `apps/scaffold/`, `scripts/deploy.ts` |
 | Connects QoreX Wallet (EIP-6963 + native hybrid broadcaster) | **VERIFIED** | `lib/qorechain/network.ts` |
 | Deployed `BrankassVault` on QoreChain Diana Testnet (`9800`) | **VERIFIED** | `0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2` ([PROOF.md](PROOF.md)) |
-| Hybrid-signed transaction (`MsgOpenEVMWindow`, `pqc_hybrid_verify: verified`) | **VERIFIED** | `87C43CA7...E0BCE36` ([PROOF.md](PROOF.md)) |
-| Live precompiles `0x...0a01` (`pqcVerify`) & `0x...0a02` (`pqcKeyStatus`) | **VERIFIED** | `npm run test:live` ([PROOF.md](PROOF.md)) |
-| Automated unit & edge-case tests (`npm test`) | **VERIFIED** (10/10) | `tests/brankass.test.ts` |
-| Live `createVault` (`0x...0a02`), `heartbeat`, `quantumEmergencyVeto` (`0x...0a01`) | **VERIFIED** | Vault #1 end-to-end on Diana ([PROOF.md](PROOF.md)) |
-| Beneficiary `claim` after maturity | **IMPLEMENTED-UNTESTED** (on-chain) | Verified in Sandbox; on-chain `claim` pending |
+| Hybrid-signed transactions (`MsgOpenEVMWindow` + App `MsgSend`) | **VERIFIED** | `87C43CA7...E0BCE36`, `55070CA9...7B45F0` ([PROOF.md](PROOF.md)) |
+| Live precompiles `0x...0a01` (`pqcVerify`) & `0x...0a02` (`pqcKeyStatus`) | **VERIFIED** | `npm run test:live`, `bash scripts/verify.sh` |
+| Automated unit & edge-case tests + GitHub Actions CI | **VERIFIED** (11/11) | `tests/brankass.test.ts`, `.github/workflows/verify.yml` |
+| Live `createVault` (`0x...0a02`), `heartbeat`, `quantumEmergencyVeto` (`0x...0a01`), `claim` | **VERIFIED** | Vault #1 & Vault #2 end-to-end on Diana ([PROOF.md](PROOF.md)) |
+| Owner pre-maturity `ownerCancel` | **IMPLEMENTED-UNTESTED** (on-chain) | Verified in Sandbox; identical `_safeTransfer` + CEI path as `claim` |
 | Live Vercel Deployment | **VERIFIED** | [https://brankass.vercel.app](https://brankass.vercel.app) |
 | Interactive Sandbox mode (`/app`) | **MOCKED** (real ML-DSA-87 crypto, simulated chain state) | `lib/sandbox.ts` |
 | Public MIT-licensed repo with docs, `AI_USAGE.md`, & cover image | **VERIFIED** | `LICENSE`, `AI_USAGE.md`, `docs/cover.jpg` |

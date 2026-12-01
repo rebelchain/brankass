@@ -1,6 +1,6 @@
-# Brankass Design System (`Coastal Cliffs` Editorial Adaptation)
+# Brankass Design System (Architectural Post-Quantum Vault)
 
-Brankass adapts the calm, warm editorial language of the **Coastal Cliffs** design reference into a post-quantum Web3 custody interface—rejecting dark neon "cyber-slop" in favor of crisp daylight legibility, serif/sans editorial hierarchy, and high-trust financial clarity.
+Brankass pairs a calm, warm Swiss-editorial visual language with bespoke architectural bank-vault illustrations—rejecting dark neon "cyber-slop" in favor of crisp daylight legibility, serif/sans editorial hierarchy, and high-trust financial clarity.
 
 ---
 
@@ -13,7 +13,7 @@ Brankass adapts the calm, warm editorial language of the **Coastal Cliffs** desi
 | Deep Ink | `#151615` | Primary headings, balances, and high-contrast text |
 | Soft Ink | `#696C64` | Body prose, technical subtitles, and secondary metadata |
 | Muted Stone | `#C3C4C1` | Hairline rules, disabled cues, and tertiary labels |
-| Coral Primary CTA | `#FA7F62` | Primary action buttons (`Open a vault`, `Create Vault`, `Open Hybrid Window`) |
+| Coral Primary CTA | `#FA7F62` | Primary action buttons (`Open a vault`, `Create Vault`, `Deploy Vault Contract`) |
 | Coral Highlight | `#FE8A70` | Featured accent cards (Veto protection status card, warm visual anchors) |
 | Terracotta Alert | `#E5714D` | Destructive / emergency veto actions and warning states |
 | Deep Forest | `#2C3426` | High-authority cryptographic card surface (ML-DSA-87 key card, dark vault summary) |
@@ -33,7 +33,7 @@ Brankass adapts the calm, warm editorial language of the **Coastal Cliffs** desi
 
 ### Landing Page (`/`) — Split Editorial Hero
 - **Single-viewport composition** framed on `#F8E6DD` peach ground with an editorial 2-column split:
-  - **Left (~46% width)**: Tall rounded coastal clifftop lighthouse artwork (`/public/images/coastal-lighthouse-hero.jpg`) overlaid with stacked, calm floating Brankass vault preview cards (Deep Forest ML-DSA-87 key card, Warm Paper Dead Man's Switch countdown card, Coral Emergency Veto card) and an editorial bottom-left signature watermark.
+  - **Left (~46% width)**: Tall rounded architectural post-quantum bank vault chamber illustration (`public/images/brankass-vault-hero.jpg`) overlaid with stacked, calm floating Brankass vault preview cards (Coral Protected Vaults card, Warm Paper Dead Man's Switch countdown card, Deep Forest Quantum Shield `0x…0a01 · 0x…0a02` card) and an editorial bottom-left signature watermark.
   - **Right (~54% width)**: Warm Paper `#FAF9F5` column containing a minimal header, 3-line sans + serif italic headline, concise lede, single primary coral CTA (`Open a vault` → `/app`), and two quiet technical facts anchored at the base.
 
 ### Workspace (`/app`) — 3-Zone Top Bar & Asymmetric 2-Column Grid
