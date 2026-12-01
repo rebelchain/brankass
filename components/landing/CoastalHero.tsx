@@ -31,14 +31,13 @@ export default function CoastalHero() {
           transition={{ duration: 0.7, ease }}
           className="order-2 lg:order-1 lg:col-span-6 xl:col-span-5 relative min-h-[540px] sm:min-h-[620px] lg:min-h-[calc(100vh-2.5rem)] rounded-[24px] overflow-hidden bg-[#2C3426] flex flex-col justify-between p-5 sm:p-7"
         >
-          {/* Golden-hour coastal cliff & lighthouse photograph */}
+          {/* Architectural post-quantum vault chamber illustration */}
           <Image
-            src="/images/coastal-lighthouse-hero.jpg"
-            alt="Golden-hour coastal clifftop meadow with a white lighthouse overlooking the sea"
+            src="/images/brankass-vault-hero.jpg"
+            alt="Architectural post-quantum bank vault chamber with glowing ML-DSA-87 lattice time-lock mechanism"
             fill
             priority
             sizes="(max-width: 1024px) 100vw, 46vw"
-            referrerPolicy="no-referrer"
             className="object-cover object-center"
           />
 
