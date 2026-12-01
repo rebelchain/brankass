@@ -95,7 +95,11 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
 
 ### FASE 7 - Polish & demo
 - [x] Skrip video demo <= 3 menit + outline pitch deck dibuat di `docs/DEMO_SCRIPT.md`.
-- [ ] Menunggu tx hash live `createVault`, `heartbeat`, `quantumEmergencyVeto` dari Azhar untuk melengkapi `PROOF.md`.
+- [x] Banner 16:9 (`docs/cover.jpg`, 1376x768) & ilustrasi hero brankas (`public/images/brankass-vault-hero.jpg`) menggantikan foto mercusuar lama (commit `3886787`).
+- [x] Live end-to-end vault flows VERIFIED on-chain (2026-12-01 ~14:47 UTC):
+  - `createVault` (Vault #1, `0x...0a02`, `ownerPossessionProven: true`): `0xba48b4572d5f4c0ccc89e717b7b34c46a3edb30c39e72c81f48b42f53bf88fd2` (block `11092922`)
+  - `heartbeat` (Vault #1): `0xc7d161ed9e38e49737c5f2d79df47eb3e9367a84f25ecf89b69f6bdbfec89e2e` (block `11092937`, `gasUsed: 38,374`)
+  - `quantumEmergencyVeto` (Vault #1, `0x...0a01` ML-DSA-87 verify): `0xf8b97f726f1085b1816ceb369efcdb860ab775fb7bb0ce64faa9ab04b794bf8e` (block `11093002`, `gasUsed: 302,768`, `status: VETOED`, `vetoNonce: 1`)
 
 ### FASE 8 - Paket submission
 - [ ] README final, AI_USAGE, cek final (repo publik, LICENSE terdeteksi, no secret, build dari clone baru, link hidup)

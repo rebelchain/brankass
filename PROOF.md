@@ -42,10 +42,10 @@ This document records the verifiable on-chain state, deployed bytecode, and tran
 | 1 | Open EVM Authorisation Window (`MsgOpenEVMWindow`) | Cosmos Native **Hybrid** (`PQCHybridSignature`, `pqc_hybrid_verify: verified`) | `87C43CA70F78D2311502001F3316EC91611165D874B4ABFD3C6A2A777E0BCE36` | **VERIFIED** (height `11087795`) |
 | 2 | Deploy `BrankassVault.sol` | EVM (`MsgEthereumTx` inside active EVM window) | `0xebd63095611efc7c0e96f3223b3362401bf78ff34a82b0aa00997ecbd9f26dd6` | **VERIFIED** (height `11087939`) |
 | 3 | App Hybrid Check-In (`MsgSend` via Brankass UI on Vercel) | Cosmos Native **Hybrid** (`qorexSignAndBroadcast`, memo: `Brankass: ML-DSA-87 hybrid check-in`) | `55070CA9B15C174CA88B976D1FB9561950F96960045728877152FBA6FE7B45F0` | **VERIFIED** (height `11092234`) |
-| 4 | Create Vault (`createVault` — Dead Man's Switch + Veto Hash) | EVM + Precompile `0x...0a02` (`pqcKeyStatus`) | `[PENDING_USER_EXECUTION]` | Pending |
-| 5 | Owner Check-In (`heartbeat`) | EVM (`BrankassVault.heartbeat`) | `[PENDING_USER_EXECUTION]` | Pending |
-| 6 | Quantum Emergency Veto (`quantumEmergencyVeto`) | EVM + Precompile `0x...0a01` (`pqcVerify`, 4,627-byte ML-DSA-87 sig) | `[PENDING_USER_EXECUTION]` | Pending |
-| 7 | Beneficiary Maturity Claim (`claim`) | EVM (`BrankassVault.claim`) | `[PENDING_USER_EXECUTION]` | Pending |
+| 4 | Create Vault (`createVault` — Dead Man's Switch + Veto Hash, `0.05 QOR`) | EVM + Precompile `0x...0a02` (`pqcKeyStatus`, `ownerPossessionProven: true`) | `0xba48b4572d5f4c0ccc89e717b7b34c46a3edb30c39e72c81f48b42f53bf88fd2` | **VERIFIED** (height `11092922`, `VaultCreated` #1) |
+| 5 | Owner Check-In (`heartbeat` on Vault #1) | EVM (`BrankassVault.heartbeat`, `gasUsed: 38,374`) | `0xc7d161ed9e38e49737c5f2d79df47eb3e9367a84f25ecf89b69f6bdbfec89e2e` | **VERIFIED** (height `11092937`, `HeartbeatRecorded`) |
+| 6 | Quantum Emergency Veto (`quantumEmergencyVeto` on Vault #1) | EVM + Precompile `0x...0a01` (`pqcVerify`, 4,627-byte ML-DSA-87 sig, `gasUsed: 302,768`) | `0xf8b97f726f1085b1816ceb369efcdb860ab775fb7bb0ce64faa9ab04b794bf8e` | **VERIFIED** (height `11093002`, `QuantumEmergencyVetoExecuted`) |
+| 7 | Beneficiary Maturity Claim (`claim`) | EVM (`BrankassVault.claim`) | `[OPTIONAL / NOT EXECUTED YET]` | Implemented (tested in Sandbox & unit tests) |
 
 ---
 

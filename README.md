@@ -92,12 +92,18 @@ Brankass uses QoreChain's protocol primitives directly rather than bolting gener
 
 ## Deployments & Evidence
 
+Live deployed app: **[https://brankass.vercel.app](https://brankass.vercel.app)** (`/app` workspace)
+
 Live verified artifacts on **QoreChain Diana Testnet (`qorechain-diana`, Chain ID `9800`)**:
 
 - **Deployer Testnet Address**: `qor1agfhspynvddrxu6dj07phk89a3ch0ha93qn4cm` (`0xea13780493635a33734d93fc1bd8e5ec7177dfa5`)
 - **Deployed `BrankassVault` Contract**: [`0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2`](https://explore.qore.network/address/0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2) (Block `11087939`, `7,862` runtime bytes)
 - **Deployment EVM Tx**: [`0xebd63095611efc7c0e96f3223b3362401bf78ff34a82b0aa00997ecbd9f26dd6`](https://explore.qore.network/tx/0xebd63095611efc7c0e96f3223b3362401bf78ff34a82b0aa00997ecbd9f26dd6)
 - **Hybrid-Signed `MsgOpenEVMWindow` Tx** (`PQCHybridSignature`, `pqc_hybrid_verify: verified`): [`87C43CA70F78D2311502001F3316EC91611165D874B4ABFD3C6A2A777E0BCE36`](https://explore.qore.network/tx/87C43CA70F78D2311502001F3316EC91611165D874B4ABFD3C6A2A777E0BCE36)
+- **App Hybrid Check-In (`MsgSend`, memo `Brankass: ML-DSA-87 hybrid check-in`)**: [`55070CA9B15C174CA88B976D1FB9561950F96960045728877152FBA6FE7B45F0`](https://explore.qore.network/tx/55070CA9B15C174CA88B976D1FB9561950F96960045728877152FBA6FE7B45F0)
+- **Live `createVault` (`0x...0a02` gate, Vault #1)**: [`0xba48b4572d5f4c0ccc89e717b7b34c46a3edb30c39e72c81f48b42f53bf88fd2`](https://explore.qore.network/tx/0xba48b4572d5f4c0ccc89e717b7b34c46a3edb30c39e72c81f48b42f53bf88fd2)
+- **Live `heartbeat` (Vault #1)**: [`0xc7d161ed9e38e49737c5f2d79df47eb3e9367a84f25ecf89b69f6bdbfec89e2e`](https://explore.qore.network/tx/0xc7d161ed9e38e49737c5f2d79df47eb3e9367a84f25ecf89b69f6bdbfec89e2e)
+- **Live `quantumEmergencyVeto` (`0x...0a01` ML-DSA-87 verify, Vault #1)**: [`0xf8b97f726f1085b1816ceb369efcdb860ab775fb7bb0ce64faa9ab04b794bf8e`](https://explore.qore.network/tx/0xf8b97f726f1085b1816ceb369efcdb860ab775fb7bb0ce64faa9ab04b794bf8e)
 
 Full verification commands and transaction status ledger are recorded in **[PROOF.md](PROOF.md)**.
 
@@ -186,7 +192,9 @@ lives in [`apps/scaffold`](apps/scaffold) (`cd apps/scaffold && npm install && n
 | Hybrid-signed transaction (`MsgOpenEVMWindow`, `pqc_hybrid_verify: verified`) | **VERIFIED** | `87C43CA7...E0BCE36` ([PROOF.md](PROOF.md)) |
 | Live precompiles `0x...0a01` (`pqcVerify`) & `0x...0a02` (`pqcKeyStatus`) | **VERIFIED** | `npm run test:live` ([PROOF.md](PROOF.md)) |
 | Automated unit & edge-case tests (`npm test`) | **VERIFIED** (10/10) | `tests/brankass.test.ts` |
-| Live `createVault`, `heartbeat`, `quantumEmergencyVeto`, `claim` txs | **IMPLEMENTED-UNTESTED** | Contract deployed; live UI execution pending in [PROOF.md](PROOF.md) |
+| Live `createVault` (`0x...0a02`), `heartbeat`, `quantumEmergencyVeto` (`0x...0a01`) | **VERIFIED** | Vault #1 end-to-end on Diana ([PROOF.md](PROOF.md)) |
+| Beneficiary `claim` after maturity | **IMPLEMENTED-UNTESTED** (on-chain) | Verified in Sandbox; on-chain `claim` pending |
+| Live Vercel Deployment | **VERIFIED** | [https://brankass.vercel.app](https://brankass.vercel.app) |
 | Interactive Sandbox mode (`/app`) | **MOCKED** (real ML-DSA-87 crypto, simulated chain state) | `lib/sandbox.ts` |
 | Public MIT-licensed repo with docs, `AI_USAGE.md`, & cover image | **VERIFIED** | `LICENSE`, `AI_USAGE.md`, `docs/cover.jpg` |
 
