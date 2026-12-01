@@ -63,6 +63,17 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
 
 ### FASE 4 - Core path Quantum Pass (P0)
 - [x] 4.0 Cek read-only endpoint testnet (2026-12-01 ~12:22 UTC, VERIFIED): REST `node_info` -> network `qorechain-diana`; EVM `eth_chainId` -> `0x2648` (=9800); `eth_call` ke precompile `0x...0a02` (`pqcKeyStatus(address)`, selector `0x850dfe51`, arg dummy) -> mengembalikan ABI 4-tuple valid (registered=false untuk alamat dummy). Jadi 0x0a02 benar-benar aktif di Diana. 0x0a01 belum diuji.
+- [x] 4.1 Verifikasi akun Azhar `qor1agfhspynvddrxu6dj07phk89a3ch0ha93qn4cm` (2026-12-01 ~12:25 UTC, VERIFIED via `scripts/check-account.sh` dan `scripts/verify-hybrid-tx.sh`):
+  - PQC: `found:true`, key terdaftar. Tx registrasi `5111FC2042AC672717DD0A352FE115E7CBA2392744F9E3733D1C76BDE2DB7495` (height 11034855, 2026-11-30 15:11 UTC, `MsgRegisterPQCKeyV2`, `algorithm_id: dilithium5`, classical-only exempt seperti di docs).
+  - Tipe akun: `/cosmos.evm.crypto.v1.ethsecp256k1.PubKey` (Coin-60, cocok untuk EVM). Saldo 9.865 QOR (9865000 uqor). Sequence 2.
+  - Hybrid tx yang sudah ada: `725D4A7F0D30CB2D123E2BD93C997D6687AD39B2D2F26008FF41CAA27F6F0F17` (height 11034857, `MsgOpenEVMWindow`, ext `PQCHybridSignature`, event `pqc_hybrid_verify status=verified`). Memo kosong dan `max_txs=30` -> dibuka langsung dari QoreX, BUKAN dari alur Brankass (Brankass memakai memo `Brankass: ...` dan default 25 tx). Window sudah tidak live (expiry 11038457).
+  - Keputusan: tx ini dicatat sebagai bukti akun siap, tapi syarat "hybrid tx dari alur nyata aplikasi" tetap harus dipenuhi oleh tx baru ber-memo Brankass (4.2).
+  - Bug ditemukan & diperbaiki: fallback REST di `lib/qorechain/network.ts` sebelumnya membaca `pqc_public_key`, padahal respons nyata `{found, account:{public_key, algorithm_id, possession_proven}}`. Sudah diperbaiki dan lolos `typecheck` + `lint`.
+  - Precompile `0x0a01` & `0x0a02` VERIFIED live via `npx tsx scripts/verify-precompiles.ts qor1agfhspynvddrxu6dj07phk89a3ch0ha93qn4cm`:
+    - `evmAddress`: `0xea13780493635a33734d93fc1bd8e5ec7177dfa5`
+    - `0x0a02 pqcKeyStatus`: `{registered: true, algorithmId: 1, possessionProven: true, source: 'precompile'}`
+    - `0x0a01 pqcVerify(valid ML-DSA-87 sig atas buildVetoMessageHex)`: `true`; `pqcVerify(tampered)`: `false`
+    - CORS: `access-control-allow-origin: *` aktif di `api-testnet.qore.host` dan `evm-testnet.qore.host` (jadi fetch browser langsung jalan tanpa `/lcd` proxy).
 - [ ] 4.1 Cek status akun & key PQC via REST (read-only)
 - [ ] 4.2 Satu hybrid-signed tx dari alur nyata aplikasi (tx.bankSend atau MsgOpenEVMWindow, sesuai docs)
 - [ ] 4.3 Catat qor1..., tx hash, link explorer di PROOF.md

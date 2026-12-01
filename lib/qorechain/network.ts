@@ -190,25 +190,25 @@ export async function fetchAccountPqcStatus(evmAddress: Address): Promise<Accoun
     };
   } catch {
     // Fallback to public Cosmos REST endpoint GET /qorechain/pqc/v1/account/{address}
+    // Observed response on qorechain-diana (2026-12-01):
+    //   { "found": true, "account": { "address": "qor1...", "public_key": "<base64>", ... } }
+    //   { "found": false, "account": null }
     try {
       const res = await fetch(`${DIANA_REST_URL}/qorechain/pqc/v1/account/${qorAddress}`);
       if (res.ok) {
         const data = (await res.json()) as {
+          found?: boolean;
           account?: {
-            pqc_public_key?: string;
+            public_key?: string;
             algorithm_id?: number;
             possession_proven?: boolean;
-          };
-          pqc_public_key?: string;
-          algorithm_id?: number;
-          possession_proven?: boolean;
+          } | null;
         };
-        const record = data.account ?? data;
-        const registered = Boolean(record?.pqc_public_key && record.pqc_public_key.length > 0);
+        const registered = Boolean(data.found && data.account?.public_key);
         return {
           registered,
-          algorithmId: Number(record?.algorithm_id ?? (registered ? 1 : 0)),
-          possessionProven: Boolean(record?.possession_proven),
+          algorithmId: Number(data.account?.algorithm_id ?? (registered ? 1 : 0)),
+          possessionProven: Boolean(data.account?.possession_proven),
           qorAddress,
           source: "rest",
         };
