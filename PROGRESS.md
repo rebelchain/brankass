@@ -55,7 +55,7 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
 
 ### FASE 3 - Alignment SDK & create-qorechain-dapp
 - [x] 3.1 Baca docs resmi (VERIFIED: browser subagent, lihat Temuan docs)
-- [ ] 3.2 `npx create-qorechain-dapp ref-app` di folder sementara, diff dengan Brankass
+- [x] 3.2 Scaffold resmi  di  (VERIFIED: npm install 20 paket, tsc bersih; root typecheck tetap bersih,  dikecualikan dari tsconfig root)
 - [ ] 3.3 Migrasi dependency/struktur yang perlu (tanpa menimpa kode Brankass)
 - [ ] 3.4 Verifikasi versi SDK/kit & API call sesuai docs
 - GATE 3: build bersih di WSL
