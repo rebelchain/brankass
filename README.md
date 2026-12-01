@@ -83,17 +83,25 @@ Brankass uses QoreChain's protocol primitives directly rather than bolting gener
 | --- | --- | --- |
 | **PQC Verify Precompile** | `0x0000000000000000000000000000000000000a01` | Verifies 4,627-byte FIPS-204 ML-DSA-87 emergency veto signatures directly inside `BrankassVault.quantumEmergencyVeto()`. |
 | **PQC Key Status Precompile (v3.2.4)** | `0x0000000000000000000000000000000000000a02` | Enforces registered ML-DSA-87 key and optional `possessionProven` check at `createVault()` time via the 4-tuple return signature. |
-| **Hybrid EVM Authorisation Window** | `/qorechain.pqc.v1.MsgOpenEVMWindow` | Signed natively in QoreX (`secp256k1` + `ML-DSA-87`) via a 1-click button in the Quantum Readiness panel to open bounded EVM execution windows. |
-| **Official QoreChain SDKs** | `@qorechain/evm`, `@qorechain/pqc`, `@qorechain/wallet-adapter` | Deployment & typed RPC (`@qorechain/evm`), browser FIPS-204 ML-DSA-87 keygen/signing/SHAKE-256 (`@qorechain/pqc`), EIP-6963 QoreX connection & hybrid broadcast (`@qorechain/wallet-adapter`). |
-| **Network Target** | `qorechain-diana` (EVM Chain ID `9800`) | Active Diana Testnet (`v3.2.9`) where both `0x...0a01` and `0x...0a02` precompiles are live. |
+| **Hybrid EVM Authorisation Window** | `/qorechain.pqc.v1.MsgOpenEVMWindow` | Opened directly inside QoreX (`secp256k1` + `ML-DSA-87`, selecting **Any contract**) because QoreX intentionally refuses dApp-originated window changes (`QOREX_REFUSED_TYPE_URLS`). Brankass polls live status via REST and provides a dApp-originated **Hybrid Check-In** (`MsgSend`) via `qorexSignAndBroadcast`. |
+| **Official QoreChain SDKs** | `@qorechain/evm` (`^0.14.0`), `@qorechain/pqc` (`^0.2.3`), `@qorechain/wallet-adapter` (`^0.6.0`) | Deployment & typed RPC (`@qorechain/evm`), browser FIPS-204 ML-DSA-87 keygen/signing/SHAKE-256 (`@qorechain/pqc`), EIP-6963 QoreX connection & hybrid broadcast (`@qorechain/wallet-adapter`). |
+| **Official Scaffolder** | `create-qorechain-dapp` (`evm-solidity`) | Official scaffold kept intact in [`apps/scaffold`](apps/scaffold) (`npx create-qorechain-dapp@latest scaffold --template evm-solidity --network testnet --package-manager npm --yes --no-install`). |
+| **Network Target** | `qorechain-diana` (EVM Chain ID `9800`) | Active Diana Testnet (`v3.2.10`) where both `0x...0a01` and `0x...0a02` precompiles are live and verified. |
 
 ---
 
 ## Deployments & Evidence
 
-All on-chain deployment addresses, hybrid-signed `MsgOpenEVMWindow` hashes, and end-to-end vault transaction proofs on `qorechain-diana` (`9800`) are recorded in **[PROOF.md](PROOF.md)**.
+Live verified artifacts on **QoreChain Diana Testnet (`qorechain-diana`, Chain ID `9800`)**:
 
-For reviewers evaluating the UI before connecting QoreX, Brankass also ships with an **Interactive Sandbox** mode inside `/app` that runs **real browser-side FIPS-204 ML-DSA-87 key generation, signing, and verification** (`@qorechain/pqc`) against pre-seeded vaults—clearly separated from **Live Diana Testnet (`9800`)** mode.
+- **Deployer Testnet Address**: `qor1agfhspynvddrxu6dj07phk89a3ch0ha93qn4cm` (`0xea13780493635a33734d93fc1bd8e5ec7177dfa5`)
+- **Deployed `BrankassVault` Contract**: [`0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2`](https://explore.qore.network/address/0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2) (Block `11087939`, `7,862` runtime bytes)
+- **Deployment EVM Tx**: [`0xebd63095611efc7c0e96f3223b3362401bf78ff34a82b0aa00997ecbd9f26dd6`](https://explore.qore.network/tx/0xebd63095611efc7c0e96f3223b3362401bf78ff34a82b0aa00997ecbd9f26dd6)
+- **Hybrid-Signed `MsgOpenEVMWindow` Tx** (`PQCHybridSignature`, `pqc_hybrid_verify: verified`): [`87C43CA70F78D2311502001F3316EC91611165D874B4ABFD3C6A2A777E0BCE36`](https://explore.qore.network/tx/87C43CA70F78D2311502001F3316EC91611165D874B4ABFD3C6A2A777E0BCE36)
+
+Full verification commands and transaction status ledger are recorded in **[PROOF.md](PROOF.md)**.
+
+For reviewers evaluating the UI before connecting QoreX, Brankass also ships with an **Interactive Sandbox** mode inside `/app` (simulated chain state, **real** browser-side FIPS-204 ML-DSA-87 key generation, signing, and verification via `@qorechain/pqc`)—clearly separated from **Live Diana Testnet (`9800`)** mode.
 
 ---
 
@@ -101,36 +109,24 @@ For reviewers evaluating the UI before connecting QoreX, Brankass also ships wit
 
 ### Prerequisites
 
-- Node.js `>= 20`
-- [QoreX Wallet](https://docs.qorechain.io) browser extension with an **EVM (`eth_secp256k1`, Coin Type 60)** account created and funded with Diana Testnet `QOR` from the testnet faucet.
-- A registered ML-DSA-87 PQC key on that Coin-60 account (register once in QoreX).
+- Node.js `>= 22.13` (tested on Node `22.23.5` / npm `10.9.9`)
+- [QoreX Wallet](https://docs.qorechain.io) browser extension with an **EVM (`eth_secp256k1`, Coin Type 60)** account funded with Diana Testnet `QOR` from the [faucet](https://dashboard.qorechain.io/faucet).
+- A registered ML-DSA-87 PQC key on that Coin-60 account (`MsgRegisterPQCKeyV2`).
 
-### 1. Install & Compile Contract
+### 1. Install, Compile & Test
 
 ```bash
 npm install
 npm run compile
+npm test
+npm run test:live
 ```
 
-`npm run compile` compiles `contracts/BrankassVault.sol` (Solidity `0.8.24`, EVM version `paris`) and outputs the typed artifact at `contracts/BrankassVault.artifact.ts`.
+- `npm run compile` compiles `contracts/BrankassVault.sol` (`pragma solidity ^0.8.24` via `solc 0.8.39`, EVM version `paris`) and outputs `contracts/BrankassVault.artifact.ts`.
+- `npm test` runs the 10 automated unit & edge-case tests (`tests/brankass.test.ts`).
+- `npm run test:live` runs read-only live checks against `0x...0a01` and `0x...0a02` on Diana Testnet.
 
-### 2. Configure Environment & Deploy to Diana Testnet (`9800`)
-
-Copy `.env.example` to `.env` and fill in your Coin-60 testnet private key:
-
-```bash
-cp .env.example .env
-```
-
-Before running `npm run deploy`, ensure your Coin-60 account has an active **EVM Authorisation Window** (open it via QoreX or from the Brankass `/app` Quantum Readiness panel with one click).
-
-```bash
-npm run deploy
-```
-
-Copy the printed contract address into `NEXT_PUBLIC_BRANKASS_CONTRACT_ADDRESS` in `.env` (or paste it directly into the `/app` Live Diana workspace).
-
-### 3. Run the Web Application
+### 2. Run the Web Application
 
 ```bash
 npm run dev
@@ -138,7 +134,19 @@ npm run dev
 
 Open `http://localhost:3000`:
 - `/` — Editorial landing page introducing Brankass and QoreChain's quantum vault primitives.
-- `/app` — Interactive Brankass Vault workspace supporting both **Interactive Sandbox** and **Live Diana Testnet (`9800`)**.
+- `/app` — Interactive Brankass Vault workspace supporting **Interactive Sandbox** and **Live Diana Testnet (`9800`)**, pre-configured to the live deployed contract (`0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2`).
+
+To deploy your own fresh instance of `BrankassVault`, either open an EVM Authorisation Window (**Any contract**) inside QoreX and click **Deploy Vault Contract** in `/app?mode=live`, or configure `.env` from `.env.example` and run `npm run deploy`.
+
+### 3. Official `create-qorechain-dapp` Reference Scaffold
+
+The unmodified `evm-solidity` starter generated with:
+
+```bash
+npx create-qorechain-dapp@latest scaffold --template evm-solidity --network testnet --package-manager npm --yes --no-install
+```
+
+lives in [`apps/scaffold`](apps/scaffold) (`cd apps/scaffold && npm install && npm run typecheck`).
 
 ---
 
@@ -154,30 +162,39 @@ Open `http://localhost:3000`:
 | `lib/qorechain/` | Chain config, EIP-6963 QoreX adapter, hybrid EVM window broadcaster, and `@qorechain/pqc` crypto helpers |
 | `lib/sandbox.ts` | Client-side Interactive Sandbox engine with real FIPS-204 ML-DSA-87 verification |
 | `app/` & `components/` | Next.js App Router landing page (`/`) and dual-mode vault workspace (`/app`) |
+| `apps/scaffold/` | Official `create-qorechain-dapp` (`evm-solidity`) reference scaffold |
+| `tests/brankass.test.ts` | Automated unit & edge-case tests (`npm test`, 10/10 passing) |
+| `scripts/verify-precompiles.ts` | Live read-only smoke test for `0x...0a01` & `0x...0a02` (`npm run test:live`) |
 | `PROOF.md` | On-chain deployment ledger & verifiable transaction evidence on `qorechain-diana` |
+| `AI_USAGE.md` | Honest disclosure of AI-assisted workflow and human contributions |
 | `THREAT_MODEL.md` | Quantum & classical adversarial analysis and security boundaries |
 | `LIMITS.md` | Known constraints, testnet scope, and custody assumptions |
+| `PROGRESS.md` | Step-by-step build & verification checkpoint log |
 | `docs/ARCHITECTURE.md` | End-to-end dual-lane Cosmos/EVM architecture and data flow |
 | `docs/SECURITY.md` | Smart contract & browser cryptography security checklist |
 | `docs/DESIGN.md` | Coastal Cliffs editorial design system specification |
-| `docs/PROGRESS.md` | Build, deployment, and Build Before Q-Day submission checklist |
 
 ---
 
-## Quantum Pass Checklist
+## Quantum Pass Checklist & Feature Status
 
-| Requirement | Status | Reference |
+| Requirement / Feature | Status | Reference |
 | --- | --- | --- |
-| Built from `create-qorechain-dapp` (`evm-solidity`) lineage | Done | `package.json`, `scripts/deploy.ts`, Credits below |
-| Connects QoreX Wallet (EIP-6963 + native hybrid broadcaster) | Done | `lib/qorechain/network.ts` |
-| Deployed on QoreChain Diana Testnet (`9800`) | Ready for local deploy | Run `npm run deploy` & record in `PROOF.md` |
-| Completes hybrid-signed transaction (`MsgOpenEVMWindow`) | Implemented (1-click in UI) | `components/workspace/QuantumReadinessPanel.tsx` |
-| Public MIT-licensed repo with documentation & cover image | Done | `LICENSE`, `docs/cover.jpg`, `README.md` |
+| Official `create-qorechain-dapp` (`evm-solidity`) scaffold | **VERIFIED** | `apps/scaffold/`, `scripts/deploy.ts` |
+| Connects QoreX Wallet (EIP-6963 + native hybrid broadcaster) | **VERIFIED** | `lib/qorechain/network.ts` |
+| Deployed `BrankassVault` on QoreChain Diana Testnet (`9800`) | **VERIFIED** | `0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2` ([PROOF.md](PROOF.md)) |
+| Hybrid-signed transaction (`MsgOpenEVMWindow`, `pqc_hybrid_verify: verified`) | **VERIFIED** | `87C43CA7...E0BCE36` ([PROOF.md](PROOF.md)) |
+| Live precompiles `0x...0a01` (`pqcVerify`) & `0x...0a02` (`pqcKeyStatus`) | **VERIFIED** | `npm run test:live` ([PROOF.md](PROOF.md)) |
+| Automated unit & edge-case tests (`npm test`) | **VERIFIED** (10/10) | `tests/brankass.test.ts` |
+| Live `createVault`, `heartbeat`, `quantumEmergencyVeto`, `claim` txs | **IMPLEMENTED-UNTESTED** | Contract deployed; live UI execution pending in [PROOF.md](PROOF.md) |
+| Interactive Sandbox mode (`/app`) | **MOCKED** (real ML-DSA-87 crypto, simulated chain state) | `lib/sandbox.ts` |
+| Public MIT-licensed repo with docs, `AI_USAGE.md`, & cover image | **VERIFIED** | `LICENSE`, `AI_USAGE.md`, `docs/cover.jpg` |
 
 ---
 
 ## Credits & License
 
-- **Project Scaffolding & Lineage**: Bootstrapped from the official **`create-qorechain-dapp`** (`evm-solidity` template using `@qorechain/evm` + `viem`) and extended with `@qorechain/pqc`, `@qorechain/wallet-adapter`, and custom Solidity vault logic.
+- **QoreChain Kits & Scaffolder**: Built with [`create-qorechain-dapp`](https://build.qorechain.io/kits) (`evm-solidity` template in `apps/scaffold`), `@qorechain/evm`, `@qorechain/pqc`, and `@qorechain/wallet-adapter`.
+- **Open-Source Libraries**: Next.js, React, Tailwind CSS, `viem`, `solc`, `lucide-react`, and `motion`.
 - **Conceptual Inspiration**: Inspired by post-quantum inheritance and time-lock vault patterns explored across Ethereum PQC research (including EthVaultPQ), re-architected from scratch in original code around QoreChain's native Cosmos + EVM precompile architecture (`0x...0a01`, `0x...0a02`, and `MsgOpenEVMWindow`).
 - **License**: Released under the [MIT License](LICENSE).

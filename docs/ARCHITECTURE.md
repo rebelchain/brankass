@@ -1,6 +1,6 @@
 # Brankass Architecture
 
-Brankass is a **zero-backend, pure on-chain dApp** engineered specifically around QoreChain's dual-lane Cosmos SDK + EVM Engine architecture (`qorechain-diana`, v3.2.9, EVM Chain ID `9800`).
+Brankass is a **zero-backend, pure on-chain dApp** engineered specifically around QoreChain's dual-lane Cosmos SDK + EVM Engine architecture (`qorechain-diana`, v3.2.10, EVM Chain ID `9800`).
 
 ---
 
@@ -86,7 +86,7 @@ QoreChain post-quantum artifacts are large (`2,592`-byte public keys and `4,627`
 | --- | --- |
 | `lib/qorechain/config.ts` | Diana Testnet (`9800`) endpoints, precompile addresses, v3.2.4 4-tuple `IQORE_PQC_V324_ABI`, QOR/countdown formatters, explorer URL helpers. |
 | `lib/qorechain/pqc.ts` | Real FIPS-204 ML-DSA-87 keypair generation (`mldsa87.keygen`), deterministic signing (`mldsa87.sign`), client verification (`mldsa87.verify`), `keccak256` pubkey hashing, byte-exact `BRANKASS-VETO-V1|` message encoder matching Solidity `abi.encodePacked`, SHAKE-256 note hashing, and JSON keyfile export/import. |
-| `lib/qorechain/network.ts` | EIP-6963 provider discovery (prioritizing QoreX alongside MetaMask), `addQoreEvmToWallet` for Chain ID `9800`, live `0x...0a02` + Cosmos REST PQC status inspection, `evmWindowStatus` polling, 1-click hybrid-signed `MsgOpenEVMWindow` via `openEvmWindowMsg` + `qorexSignAndBroadcast`, and QoreChain `pqc` error code decoding (`26`, `27`, `28`). |
+| `lib/qorechain/network.ts` | EIP-6963 provider discovery (prioritizing QoreX alongside MetaMask), `addQoreEvmToWallet` for Chain ID `9800`, live `0x...0a02` + Cosmos REST PQC status inspection, `evmWindowStatus` polling, hybrid-signed `MsgSend` check-in via `qorexSignAndBroadcast`, and QoreChain `pqc` error code decoding (`26`, `27`, `28`). |
 | `lib/sandbox.ts` | Deterministic Interactive Sandbox backed by `localStorage` with 3 pre-seeded vaults and real `@qorechain/pqc` ML-DSA-87 verification so reviewers can test every flow without testnet gas. |
 
 ---

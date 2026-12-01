@@ -42,7 +42,7 @@ Brankass adapts the calm, warm editorial language of the **Coastal Cliffs** desi
   2. Center: Live network & contract address indicator (zero static pill clutter).
   3. Right: Primary QoreX wallet action (`Connect QoreX` or connected truncated `0x` address + balance).
 - **Main Canvas**:
-  - **Quantum Readiness Bar**: Always-visible strip showing PQC Key (`0x...0a02`), Proof of Possession (`v3.2.4`), EVM Authorisation Window status, and 1-click **Open Hybrid Window** CTA.
+  - **Quantum Readiness Bar**: Always-visible strip showing PQC Key (`0x...0a02`), Proof of Possession (`v3.2.4`), EVM Authorisation Window status, **Hybrid Check-In (ML-DSA-87)** CTA, and 1-click **Deploy Vault Contract** action.
   - **Left Column**: Vault ledger & live countdown inspector (`TIMELOCK` / `DEADMAN` actions: Heartbeat, Claim, Owner Cancel).
   - **Right Column**: Tabbed operational panel (`New Vault` form with inline ML-DSA-87 veto key generator + `Emergency Veto` offline signing & relayer execution console).
 

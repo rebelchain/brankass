@@ -6,7 +6,8 @@ Brankass is engineered to be transparent about what is live today, what depends 
 
 ## 1. Network Availability (`qorechain-diana` vs `qorechain-vladi`)
 
-- **Diana Testnet (`qorechain-diana`, v3.2.9, EVM Chain ID `9800`)**: Both required precompiles — `0x...0a01` (`pqcVerify`) and `0x...0a02` (`pqcKeyStatus` v3.2.4 4-tuple) — are **active and verified**.
+- **Diana Testnet (`qorechain-diana`, v3.2.10, EVM Chain ID `9800`)**: Both required precompiles — `0x...0a01` (`pqcVerify`) and `0x...0a02` (`pqcKeyStatus` v3.2.4 4-tuple) — are **active and verified** live (`npm run test:live`).
+- **QoreX EVM Window Security Boundary**: QoreX intentionally refuses dApp-originated `/qorechain.pqc.v1.MsgOpenEVMWindow` calls via `qorexSignAndBroadcast` (`QOREX_REFUSED_TYPE_URLS`). Users must open an EVM Authorisation Window (**Any contract**) directly inside the QoreX extension before deploying or writing to `BrankassVault`. Brankass triggers a dApp-originated hybrid-signed `/cosmos.bank.v1beta1.MsgSend` check-in (`Hybrid Check-In`) instead.
 - **Vladi Mainnet (`qorechain-vladi`, EVM Chain ID `9801`)**: Per QoreChain documentation, EVM PQC precompiles (`0x...0a01` and `0x...0a02`) are currently active on **Diana Testnet only** and not yet enabled on mainnet. Deploying `BrankassVault` on a chain without `0x...0a02` active will safely revert on `createVault` (typed interface guard).
 
 ## 2. QoreX Account Type Requirement (Coin Type 60)

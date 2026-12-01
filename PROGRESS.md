@@ -47,11 +47,11 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
 - [ ] 1.5.3 Rapikan `PROGRESS.md` ke root (docs/PROGRESS.md lama dihapus saat Fase 2).
 
 ### FASE 2 - Audit docs vs code
-- [ ] 2.1 Tabel klaim | lokasi | status | tindakan untuk README, docs/*, PROOF, LIMITS, THREAT_MODEL
-- [ ] 2.2 Perbaiki klaim (Solidity 0.8.24 vs 0.8.39, Node >=20, "verified" precompile, "Done" checklist)
-- [ ] 2.3 Putuskan nasib PROOF/LIMITS/THREAT_MODEL (gabung ke README/SECURITY.md bila perlu)
-- [ ] 2.4 Buat AI_USAGE.md jujur
-- GATE 2: tidak ada klaim yang bertentangan dengan kode
+- [x] 2.1 Audit klaim di README, LIMITS, THREAT_MODEL, PROOF, docs/* terhadap kode & testnet (VERIFIED via grep + pemeriksaan langsung)
+- [x] 2.2 Perbaiki seluruh ketidaksesuaian: `v3.2.9` -> `v3.2.10`, `Solidity 0.8.24` -> `solc 0.8.39`, `qore1...` -> `qor1...`, `/keys/` -> `/account/`, 1-click `MsgOpenEVMWindow` -> QoreX-managed window + dApp `Hybrid Check-In (MsgSend)`, tambah tabel status jujur (VERIFIED/IMPLEMENTED-UNTESTED/MOCKED)
+- [x] 2.3 Keputusan file: pertahankan `PROOF.md` (ledger on-chain), `LIMITS.md` (spesifik Brankass), `THREAT_MODEL.md` (spesifik & ringkas); hapus duplikat `docs/PROGRESS.md` (root `PROGRESS.md` sebagai satu-satunya log)
+- [x] 2.4 Buat `AI_USAGE.md` jujur (Google AI Studio fase 1 + Antigravity WSL fase 2 + kontribusi manusia Azhar)
+- GATE 2: **LOLOS** (tidak ada klaim dokumentasi yang bertentangan dengan kode/testnet).
 
 ### FASE 3 - Alignment SDK & create-qorechain-dapp
 - [x] 3.1 Baca docs resmi (VERIFIED: browser subagent, lihat Temuan docs)
