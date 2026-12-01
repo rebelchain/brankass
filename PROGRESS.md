@@ -75,9 +75,13 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
     - `0x0a01 pqcVerify(valid ML-DSA-87 sig atas buildVetoMessageHex)`: `true`; `pqcVerify(tampered)`: `false`
     - CORS: `access-control-allow-origin: *` aktif di `api-testnet.qore.host` dan `evm-testnet.qore.host` (jadi fetch browser langsung jalan tanpa `/lcd` proxy).
 - [ ] 4.1 Cek status akun & key PQC via REST (read-only)
-- [ ] 4.2 Satu hybrid-signed tx dari alur nyata aplikasi (tx.bankSend atau MsgOpenEVMWindow, sesuai docs)
-- [ ] 4.3 Catat qor1..., tx hash, link explorer di PROOF.md
-- GATE 4: tx hash terlihat di explorer
+- [x] 4.2 Hybrid-signed tx & deploy `BrankassVault.sol` ke Diana Testnet (`9800`) — **GATE 4 LOLOS** (2026-12-01 ~12:48 UTC, VERIFIED):
+  - Temuan QoreX nyata: `qorexSignAndBroadcast` menolak `/qorechain.pqc.v1.MsgOpenEVMWindow` dari dApp demi keamanan akun (`QOREX_REFUSED_TYPE_URLS`); user wajib buka EVM Window langsung di ekstensi QoreX (pilih **Any contract**). UI & `network.ts` diperbaiki: tombol dApp diganti ke **Hybrid Check-In (ML-DSA-87)** (`MsgSend` 1 uqor) + panduan eksplisit buka EVM Window di QoreX.
+  - Hybrid `MsgOpenEVMWindow`: `87C43CA70F78D2311502001F3316EC91611165D874B4ABFD3C6A2A777E0BCE36` (height `11087795`, `code: 0`, `PQCHybridSignature`, `pqc_hybrid_verify: verified`).
+  - Deploy `BrankassVault`: `0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2` (EVM tx `0xebd63095611efc7c0e96f3223b3362401bf78ff34a82b0aa00997ecbd9f26dd6`, Cosmos tx `FA8F4AE9E91A938476F71C0E62C0C2F4A22C2F6295BAD4964E0DE6AF8D142715`, block `11087939`, `7,862` runtime bytes, `vaultCount=0`, `contract.getAccountPqcStatus(deployer)=[true, 1, true]`).
+  - Alamat kontrak dipasang sebagai default di `lib/qorechain/config.ts` dan `.env.example`.
+- [x] 4.3 Catat `qor1...`, tx hash, link explorer di `PROOF.md` (VERIFIED).
+- GATE 4: **LOLOS**. Sisa opsional untuk demo makin kuat: jalankan 1x `Hybrid Check-In`, `createVault`, `heartbeat`, `quantumEmergencyVeto` di live testnet.
 
 ### FASE 5 - MVP + test
 - [ ] 5.1 Unit test kontrak/helper, 5.2 edge case (saldo kurang, key belum terdaftar, jaringan salah, wallet reject, RPC timeout, input invalid), 5.3 e2e dengan qorex-wallet-mock bila relevan

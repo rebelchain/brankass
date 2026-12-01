@@ -11,7 +11,6 @@ import {
   connectQorex,
   getQorexNative,
   hasQorexSignAndBroadcast,
-  openEvmWindowMsg,
   qorexSignAndBroadcast,
 } from "@qorechain/wallet-adapter";
 import {
@@ -246,49 +245,95 @@ export function isQorexNativeAvailable(): boolean {
   return hasQorexSignAndBroadcast(native);
 }
 
+function encodeVarint(n: number): number[] {
+  const out: number[] = [];
+  let v = n >>> 0;
+  while (v >= 0x80) {
+    out.push((v & 0x7f) | 0x80);
+    v >>>= 7;
+  }
+  out.push(v);
+  return out;
+}
+
+function encodeLengthDelimited(fieldNum: number, bytes: Uint8Array): Uint8Array {
+  const header = new Uint8Array([
+    (fieldNum << 3) | 2,
+    ...encodeVarint(bytes.length),
+  ]);
+  const out = new Uint8Array(header.length + bytes.length);
+  out.set(header, 0);
+  out.set(bytes, header.length);
+  return out;
+}
+
 /**
- * Trigger a REAL hybrid-signed (secp256k1 + ML-DSA-87) Cosmos-lane transaction via QoreX
- * to open a bounded EVM Authorisation Window (MsgOpenEVMWindow) for the user's Coin-60 account.
+ * Protobuf-encode a Cosmos SDK `/cosmos.bank.v1beta1.MsgSend` message.
  */
-export async function openEvmWindowViaQorex(params: {
+export function encodeBankMsgSend(params: {
+  fromAddress: string;
+  toAddress: string;
+  denom: string;
+  amount: string;
+}): Uint8Array {
+  const enc = new TextEncoder();
+  const denomField = encodeLengthDelimited(1, enc.encode(params.denom));
+  const amountField = encodeLengthDelimited(2, enc.encode(params.amount));
+  const coinBytes = new Uint8Array(denomField.length + amountField.length);
+  coinBytes.set(denomField, 0);
+  coinBytes.set(amountField, denomField.length);
+
+  const f1 = encodeLengthDelimited(1, enc.encode(params.fromAddress));
+  const f2 = encodeLengthDelimited(2, enc.encode(params.toAddress));
+  const f3 = encodeLengthDelimited(3, coinBytes);
+
+  const msg = new Uint8Array(f1.length + f2.length + f3.length);
+  msg.set(f1, 0);
+  msg.set(f2, f1.length);
+  msg.set(f3, f1.length + f2.length);
+  return msg;
+}
+
+/**
+ * Trigger a REAL hybrid-signed (secp256k1 + ML-DSA-87) Cosmos-lane self-transfer (1 uqor)
+ * via QoreX (`qorexSignAndBroadcast`).
+ *
+ * Note: QoreX intentionally refuses dApp-originated `MsgOpenEVMWindow` calls for account
+ * security (users open EVM authorisation windows directly inside the QoreX extension).
+ * This hybrid check-in lets users verify their live hybrid ML-DSA-87 signing path directly
+ * from Brankass.
+ */
+export async function sendHybridCheckInViaQorex(params: {
   evmAddress: Address;
-  blocks?: number;
-  maxTxs?: number;
-  maxQor?: number;
-  allowedTarget?: Address;
+  memo?: string;
 }): Promise<OpenWindowResult> {
   const native = getQorexNative();
   if (!hasQorexSignAndBroadcast(native)) {
     throw new Error(
-      "QoreX native hybrid signer was not detected in this browser. Open QoreX extension -> Security -> Open EVM Window manually.",
+      "QoreX native hybrid signer was not detected in this browser. Make sure the QoreX extension is unlocked.",
     );
   }
 
   await connectQorex({ chainId: DIANA_COSMOS_CHAIN_ID, provider: native });
 
   const sender = toQorAddress(params.evmAddress);
-  const blocks = params.blocks ?? 3600;
-  const maxTxs = params.maxTxs ?? 25;
-  const maxUqor = BigInt(Math.max(1, Math.ceil((params.maxQor ?? 50) * 1_000_000)));
-
-  const msg = openEvmWindowMsg({
-    sender,
-    blocks,
-    maxTxs,
-    maxValue: maxUqor,
-    ...(params.allowedTarget ? { allowedTargets: [params.allowedTarget] } : {}),
+  const value = encodeBankMsgSend({
+    fromAddress: sender,
+    toAddress: sender,
+    denom: "uqor",
+    amount: "1",
   });
 
   const result = await qorexSignAndBroadcast({
     chainId: DIANA_COSMOS_CHAIN_ID,
-    messages: [msg],
-    memo: "Brankass: Open bounded EVM authorisation window",
-    gasLimit: 400_000,
+    messages: [{ typeUrl: "/cosmos.bank.v1beta1.MsgSend", value }],
+    memo: params.memo ?? "Brankass: ML-DSA-87 hybrid check-in",
+    gasLimit: 300_000,
     provider: native,
   });
 
   if (result.code !== 0) {
-    throw new Error(`MsgOpenEVMWindow rejected with chain code ${result.code}.`);
+    throw new Error(`Hybrid MsgSend rejected with chain code ${result.code}.`);
   }
 
   return {

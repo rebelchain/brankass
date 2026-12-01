@@ -12,8 +12,12 @@ export const DIANA_REST_URL =
 export const DIANA_EXPLORER_URL =
   process.env.NEXT_PUBLIC_QORE_EXPLORER_URL || "https://explore.qore.network";
 
+export const DEPLOYED_DIANA_CONTRACT_ADDRESS: Address =
+  "0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2";
+
 export const DEFAULT_CONTRACT_ADDRESS = (
-  process.env.NEXT_PUBLIC_BRANKASS_CONTRACT_ADDRESS || ""
+  process.env.NEXT_PUBLIC_BRANKASS_CONTRACT_ADDRESS ||
+  DEPLOYED_DIANA_CONTRACT_ADDRESS
 ).trim() as Address | "";
 
 export const PQC_VERIFY_PRECOMPILE: Address =

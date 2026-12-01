@@ -33,7 +33,7 @@ import {
   fetchAccountPqcStatus,
   fetchLiveEvmWindow,
   isQorexNativeAvailable,
-  openEvmWindowViaQorex,
+  sendHybridCheckInViaQorex,
 } from "@/lib/qorechain/network";
 import {
   SANDBOX_OWNER,
@@ -291,30 +291,23 @@ export default function BrankassWorkspace() {
     }
   }
 
-  async function handleOpenEvmWindow() {
+  async function handleHybridCheckIn() {
     if (!walletAddress) return;
     setBanner(null);
     setIsOpeningWindow(true);
     try {
-      const res = await openEvmWindowViaQorex({
+      const res = await sendHybridCheckInViaQorex({
         evmAddress: walletAddress,
-        blocks: 3600,
-        maxTxs: 25,
-        maxQor: 50,
       });
       setLastLiveHybridTx(res.txHash);
       setBanner({
         kind: "success",
-        text: "Hybrid-signed MsgOpenEVMWindow confirmed on QoreChain Diana! Refreshing window status…",
+        text: "Hybrid-signed MsgSend (secp256k1 + ML-DSA-87) confirmed on QoreChain Diana!",
         txHash: res.txHash,
       });
-      // Give the node time (~3-6s) to index the new block and advance account sequence/nonce
       window.setTimeout(() => {
         refreshLiveState(walletAddress, contractAddress);
       }, 3000);
-      window.setTimeout(() => {
-        refreshLiveState(walletAddress, contractAddress);
-      }, 6500);
     } catch (err) {
       setBanner({ kind: "error", text: explainQoreChainError(err) });
     } finally {
@@ -904,7 +897,7 @@ export default function BrankassWorkspace() {
             if (walletAddress) refreshLiveState(walletAddress, contractAddress);
           }}
           onSwitchNetwork={handleSwitchNetwork}
-          onOpenEvmWindow={handleOpenEvmWindow}
+          onHybridCheckIn={handleHybridCheckIn}
           onDeployContract={handleDeployContract}
           onResetSandbox={handleResetSandbox}
           onConnectWallet={() => {

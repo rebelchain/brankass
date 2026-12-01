@@ -39,7 +39,7 @@ interface QuantumReadinessPanelProps {
   qorexNativeDetected: boolean;
   onRefresh: () => void;
   onSwitchNetwork: () => void;
-  onOpenEvmWindow: () => void;
+  onHybridCheckIn: () => void;
   onDeployContract: () => void;
   onResetSandbox: () => void;
   onConnectWallet: () => void;
@@ -62,7 +62,7 @@ export default function QuantumReadinessPanel({
   qorexNativeDetected,
   onRefresh,
   onSwitchNetwork,
-  onOpenEvmWindow,
+  onHybridCheckIn,
   onDeployContract,
   onResetSandbox,
   onConnectWallet,
@@ -125,15 +125,16 @@ export default function QuantumReadinessPanel({
                   )}
                   <button
                     type="button"
-                    onClick={onOpenEvmWindow}
-                    disabled={isOpeningWindow}
+                    onClick={onHybridCheckIn}
+                    disabled={isOpeningWindow || !qorexNativeDetected}
+                    title="Send a 1 uqor hybrid-signed (secp256k1 + ML-DSA-87) self-transfer via QoreX"
                     className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#2C3426] text-[#FAF9F5] text-xs font-medium hover:bg-[#1f261b] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
                     <span>
                       {isOpeningWindow
                         ? "Signing hybrid tx…"
-                        : "Open EVM Window (Hybrid Sign)"}
+                        : "Hybrid Check-In (ML-DSA-87)"}
                     </span>
                   </button>
                   <button
@@ -247,9 +248,7 @@ export default function QuantumReadinessPanel({
                 <span>Window closed</span>
               </div>
               <div className="mt-1 text-xs text-[#696C64]">
-                {qorexNativeDetected
-                  ? "Click Open EVM Window above"
-                  : "Open window inside QoreX extension"}
+                Open inside QoreX extension → Any contract (e.g. 3600 blks, 30 txs, 5 QOR), then Refresh
               </div>
             </>
           )}

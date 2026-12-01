@@ -1,9 +1,6 @@
 # Verification & On-Chain Proof Ledger (`qorechain-diana`)
 
-This document records the verifiable on-chain state, deployed bytecode, and end-to-end transaction evidence for **Brankass** on **QoreChain Diana Testnet** (`qorechain-diana`, EVM Chain ID `9800`).
-
-> **How to populate this ledger after local deployment:**
-> Run `npm run compile && npm run deploy` with your funded Coin-60 (`eth_secp256k1`) QoreX testnet account, execute the 5 core flows in `/app` (`Live Diana` mode), and replace the `[PENDING_DEPLOY]` placeholders below with your live hashes before submitting to `https://build.qorechain.io`.
+This document records the verifiable on-chain state, deployed bytecode, and transaction evidence for **Brankass** on **QoreChain Diana Testnet** (`qorechain-diana`, EVM Chain ID `9800`). Every item marked **VERIFIED** below has been independently queried against `https://api-testnet.qore.host` and `https://evm-testnet.qore.host`.
 
 ---
 
@@ -16,63 +13,72 @@ This document records the verifiable on-chain state, deployed bytecode, and end-
 | EVM JSON-RPC | `https://evm-testnet.qore.host` |
 | Cosmos REST (LCD) | `https://api-testnet.qore.host` |
 | Block Explorer | `https://explore.qore.network` (Testnet toggle) |
-| Active Precompile `0x...0a01` | `pqcVerify(bytes,bytes,bytes) -> (bool)` (ML-DSA-87, ~85–90k gas) |
-| Active Precompile `0x...0a02` | `pqcKeyStatus(address) -> (bool,uint8,bytes,bool)` (v3.2.4 4-tuple, 2,500 gas) |
+| Active Precompile `0x...0a01` | `pqcVerify(bytes,bytes,bytes) -> (bool)` — **VERIFIED** live (`true` valid / `false` tampered ML-DSA-87 sig) |
+| Active Precompile `0x...0a02` | `pqcKeyStatus(address) -> (bool,uint8,bytes,bool)` — **VERIFIED** live (`[true, 1, true]` via deployed contract) |
 | Compiler | `solc 0.8.39` (`pragma solidity ^0.8.24`, optimizer `200`, `evmVersion: "paris"`) |
-| Compiled Bytecode Size | `7,898 bytes` (`23` ABI entries in `contracts/BrankassVault.artifact.ts`) |
+| Compiled Creation Bytecode | `7,898 bytes` (`23` ABI entries in `contracts/BrankassVault.artifact.ts`) |
+| Deployed Runtime Bytecode | `7,862 bytes` on `qorechain-diana` |
 
 ---
 
-## 2. Deployment Record
+## 2. Deployment Record (VERIFIED — 2026-12-01 UTC)
 
 | Item | Value / Hash | Explorer Link |
 | --- | --- | --- |
-| Deployer Coin-60 Address (`0x`) | `[PENDING_DEPLOY]` | `https://explore.qore.network/address/[PENDING_DEPLOY]` |
-| Deployer Bech32 Address (`qore1...`) | `[PENDING_DEPLOY]` | — |
-| `BrankassVault` Contract Address | `[PENDING_DEPLOY]` | `https://explore.qore.network/address/[PENDING_DEPLOY]` |
-| Deployment Transaction Hash | `[PENDING_DEPLOY]` | `https://explore.qore.network/tx/[PENDING_DEPLOY]` |
-| Deployment Block Height | `[PENDING_DEPLOY]` | — |
+| Deployer Coin-60 Address (`0x`) | `0xea13780493635a33734d93fc1bd8e5ec7177dfa5` | https://explore.qore.network/address/0xea13780493635a33734d93fc1bd8e5ec7177dfa5 |
+| Deployer Bech32 Address (`qor1...`) | `qor1agfhspynvddrxu6dj07phk89a3ch0ha93qn4cm` | https://explore.qore.network/address/qor1agfhspynvddrxu6dj07phk89a3ch0ha93qn4cm |
+| `BrankassVault` Contract Address | `0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2` | https://explore.qore.network/address/0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2 |
+| Deployment EVM Tx Hash | `0xebd63095611efc7c0e96f3223b3362401bf78ff34a82b0aa00997ecbd9f26dd6` | https://explore.qore.network/tx/0xebd63095611efc7c0e96f3223b3362401bf78ff34a82b0aa00997ecbd9f26dd6 |
+| Deployment Cosmos Tx Hash (`MsgEthereumTx`) | `FA8F4AE9E91A938476F71C0E62C0C2F4A22C2F6295BAD4964E0DE6AF8D142715` | https://explore.qore.network/tx/FA8F4AE9E91A938476F71C0E62C0C2F4A22C2F6295BAD4964E0DE6AF8D142715 |
+| Deployment Block Height | `11087939` (`gasUsed: 1,773,217`) | — |
 
 ---
 
 ## 3. Core Testnet Execution Proofs
 
-Every major capability of Brankass maps to an independently verifiable transaction on `qorechain-diana`:
-
 | Step | Action | Lane / Precompile Used | Transaction Hash | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Open EVM Authorisation Window (`MsgOpenEVMWindow`) | Cosmos Native Hybrid (`secp256k1` + `ML-DSA-87`) | `[PENDING_DEPLOY]` | Pending |
-| 2 | Create Vault (`createVault` — Dead Man's Switch + Veto Hash) | EVM + Precompile `0x...0a02` (`pqcKeyStatus`) | `[PENDING_DEPLOY]` | Pending |
-| 3 | Owner Check-In (`heartbeat`) | EVM (`BrankassVault.heartbeat`) | `[PENDING_DEPLOY]` | Pending |
-| 4 | Quantum Emergency Veto (`quantumEmergencyVeto`) | EVM + Precompile `0x...0a01` (`pqcVerify`, 4,627-byte ML-DSA-87 sig) | `[PENDING_DEPLOY]` | Pending |
-| 5 | Beneficiary Maturity Claim (`claim`) | EVM (`BrankassVault.claim`) | `[PENDING_DEPLOY]` | Pending |
+| 0 | Register ML-DSA-87 Key (`MsgRegisterPQCKeyV2`) | Cosmos Native (`algorithm_id: dilithium5`, `possession_proven: true`) | `5111FC2042AC672717DD0A352FE115E7CBA2392744F9E3733D1C76BDE2DB7495` | **VERIFIED** (height `11034855`) |
+| 1 | Open EVM Authorisation Window (`MsgOpenEVMWindow`) | Cosmos Native **Hybrid** (`PQCHybridSignature`, `pqc_hybrid_verify: verified`) | `87C43CA70F78D2311502001F3316EC91611165D874B4ABFD3C6A2A777E0BCE36` | **VERIFIED** (height `11087795`) |
+| 2 | Deploy `BrankassVault.sol` | EVM (`MsgEthereumTx` inside active EVM window) | `0xebd63095611efc7c0e96f3223b3362401bf78ff34a82b0aa00997ecbd9f26dd6` | **VERIFIED** (height `11087939`) |
+| 3 | App Hybrid Check-In (`MsgSend` via Brankass UI) | Cosmos Native **Hybrid** (`qorexSignAndBroadcast`) | `[PENDING_USER_EXECUTION]` | Pending |
+| 4 | Create Vault (`createVault` — Dead Man's Switch + Veto Hash) | EVM + Precompile `0x...0a02` (`pqcKeyStatus`) | `[PENDING_USER_EXECUTION]` | Pending |
+| 5 | Owner Check-In (`heartbeat`) | EVM (`BrankassVault.heartbeat`) | `[PENDING_USER_EXECUTION]` | Pending |
+| 6 | Quantum Emergency Veto (`quantumEmergencyVeto`) | EVM + Precompile `0x...0a01` (`pqcVerify`, 4,627-byte ML-DSA-87 sig) | `[PENDING_USER_EXECUTION]` | Pending |
+| 7 | Beneficiary Maturity Claim (`claim`) | EVM (`BrankassVault.claim`) | `[PENDING_USER_EXECUTION]` | Pending |
 
 ---
 
 ## 4. Independent Verification Commands
 
-Any reviewer can independently verify the deployment and precompile behavior against `https://evm-testnet.qore.host` and `https://api-testnet.qore.host`:
+Any reviewer can independently verify the deployment, hybrid signature event, and precompile behavior against `https://evm-testnet.qore.host` and `https://api-testnet.qore.host`:
 
-### A. Verify Contract Bytecode & Vault Count
+### A. Verify Hybrid Signature Event (`pqc_hybrid_verify`)
 
 ```bash
-# Replace CONTRACT with the deployed BrankassVault address
+bash scripts/verify-hybrid-tx.sh 87C43CA70F78D2311502001F3316EC91611165D874B4ABFD3C6A2A777E0BCE36
+```
+
+Expected output includes:
+- `ext     ['/qorechain.pqc.v1.PQCHybridSignature']`
+- `event   pqc_hybrid_verify {'address': 'qor1agfhspynvddrxu6dj07phk89a3ch0ha93qn4cm', 'algorithm_id': 'dilithium5', 'status': 'verified'}`
+
+### B. Verify Deployed Contract Bytecode & `0x...0a02` / `0x...0a01` Precompiles
+
+```bash
 curl -s -X POST https://evm-testnet.qore.host \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"eth_getCode","params":["0xCONTRACT","latest"]}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"eth_getCode","params":["0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2","latest"]}'
 ```
 
-### B. Verify Owner PQC Key Registration on Cosmos REST
-
 ```bash
-# Replace qore1... with the owner's Coin-60 bech32 address
-curl -s https://api-testnet.qore.host/qorechain/pqc/v1/keys/qore1...
+npx tsx scripts/verify-precompiles.ts qor1agfhspynvddrxu6dj07phk89a3ch0ha93qn4cm
 ```
 
-### C. Verify Active Hybrid EVM Authorisation Window
+### C. Verify Owner PQC Key Registration & EVM Window on Cosmos REST
 
 ```bash
-curl -s https://api-testnet.qore.host/qorechain/pqc/v1/evm_window/qore1...
+bash scripts/check-account.sh qor1agfhspynvddrxu6dj07phk89a3ch0ha93qn4cm
 ```
 
 ### D. Verify Local Compilation Reproducibility
@@ -81,9 +87,6 @@ curl -s https://api-testnet.qore.host/qorechain/pqc/v1/evm_window/qore1...
 npm install
 npm run compile
 npm run typecheck
+npm run lint
+npm run build
 ```
-
-Expected compiler output:
-- `ABI items: 23`
-- `Bytecode bytes: 7898`
-- Exit code `0` with zero TypeScript errors.
