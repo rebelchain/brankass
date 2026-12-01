@@ -13,19 +13,23 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
 7. Repo publik: https://github.com/rebelchain/brankass
 
 
-## Temuan docs resmi (dibaca 1 Des 2026 via browser; sumber: build.qorechain.io/rules,/kits,/faq,/start; docs.qorechain.io/sdk/*, /qorex/*, /developer-guide/*, /build-before-qday/*)
-- Quantum Pass: pakai create-qorechain-dapp, connect QoreX, deploy testnet, SATU hybrid-signed tx. FAQ: bila app dibuat sebelum scaffold, taruh output create-qorechain-dapp di subfolder sendiri (mis. ), pertahankan strukturnya, konek QoreX + kirim hybrid tx di sana, sebut folder & command di README.
-- Kit detection: kit = nama package di dependency file; , ,  TIDAK auto-verified, dicek juri manual di repo.
-- Command: . Template: evm-solidity, fullstack-web, rollup-app, foundry, hardhat, viem-wagmi, cosmwasm. Workshop pakai  (ada ).
-- Node wajib 22.13+ untuk template hardhat (terpenuhi: 22.23.5).
-- Cek key PQC:  -> . Cek EVM window: .
-- Verifikasi hybrid tx:  lalu event  status .
-- QoreX native:  -> . EVM via EIP-6963 rdns . Paket: ,  (e2e).
-- EVM window:  dari ; blocks 1..17280, maxTxs 1..1000.
-- Precompile 0x0a01 (pqcVerify, gas 25000+8/byte) dan 0x0a02 (pqcKeyStatus 4-tuple, gas 2500): aktif di testnet Diana sejak 27 Okt 2026 (docs), TIDAK aktif di mainnet. Status Brankass: docs-supported, belum diuji kita.
-- Diana sekarang v3.2.10 (README Brankass menulis v3.2.9 -> perbaiki di Fase 2).
-- SDK: @qorechain/sdk 0.14.0, @qorechain/evm 0.14.0, @qorechain/pqc 0.2.3, @qorechain/wallet-adapter 0.6.0. Brankass belum pakai @qorechain/sdk.
-- Deadline/jadwal: build s.d. 2 Des 23:59 UTC; checks 3-5 Des; juri 6-15 Des; pengumuman 16 Des.
+## Temuan docs resmi (dibaca 1 Des 2026 via browser; sumber: build.qorechain.io/rules, /kits, /faq, /start; docs.qorechain.io/sdk/*, /qorex/*, /developer-guide/*, /build-before-qday/*)
+- Quantum Pass: pakai create-qorechain-dapp, connect QoreX, deploy testnet, SATU hybrid-signed tx. FAQ: bila app dibuat sebelum scaffold, taruh output create-qorechain-dapp di subfolder sendiri (mis. `apps/web`), pertahankan strukturnya, konek QoreX + kirim hybrid tx di sana, sebut folder dan command di README.
+- Kit detection: kit = nama package di dependency file. `create-qorechain-dapp`, `pqcVerify`, `pqcKeyStatus` TIDAK auto-verified; dicek juri manual di repo.
+- Command: `npx create-qorechain-dapp@latest <nama> -t <template> --network testnet --package-manager npm --yes`. Template: evm-solidity, fullstack-web, rollup-app, foundry, hardhat, viem-wagmi, cosmwasm. Workshop memakai `-t hardhat` (ada helper `pnpm window status|register|open|recovery-code`).
+- Template hardhat butuh Node 22.13+ (terpenuhi: 22.23.5).
+- Cek key PQC: `GET https://api-testnet.qore.host/qorechain/pqc/v1/account/{address}` -> `{found:true,...}`. Cek EVM window: `GET /qorechain/pqc/v1/evm_window/{address}`.
+- Verifikasi hybrid tx: `GET /cosmos/tx/v1beta1/txs/<HASH>`, cari event `pqc_hybrid_verify` dengan status `verified`.
+- QoreX native: `window.qorex.native.signAndBroadcast({chainId, messages:[{typeUrl,value}], memo, gasLimit})` -> `{txHash, code, height, shield}`. EVM via EIP-6963 rdns `network.qore.qorex`. Paket `@qorechain/qorex-types`, `@qorechain/qorex-wallet-mock` (e2e).
+- EVM window: `openEvmWindowMsg({sender, blocks, maxTxs, maxValue})` dari `@qorechain/evm`; blocks 1..17280, maxTxs 1..1000.
+- Precompile 0x0a01 (pqcVerify, gas 25000+8/byte) dan 0x0a02 (pqcKeyStatus 4-tuple, gas 2500): aktif di testnet Diana sejak 27 Okt 2026 (menurut docs), tidak aktif di mainnet. Status Brankass: didukung docs, belum diuji kita.
+- Diana sekarang v3.2.10 (README Brankass menulis v3.2.9; perbaiki di Fase 2).
+- SDK: @qorechain/sdk 0.14.0, @qorechain/evm 0.14.0, @qorechain/pqc 0.2.3, @qorechain/wallet-adapter 0.6.0. Brankass belum memakai @qorechain/sdk.
+- Jadwal: build s.d. 2 Des 23:59 UTC; checks 3-5 Des; juri 6-15 Des; pengumuman 16 Des.
+
+## Keputusan tambahan
+- Signer tx utama: Azhar klik tombol di UI via QoreX; agent tidak memegang key. Agent memverifikasi hash via REST/explorer.
+- create-qorechain-dapp: scaffold template `evm-solidity` ke `apps/scaffold` (struktur utuh), Brankass tetap di root; README menyebut folder dan command.
 
 ## Checklist step-by-step
 
