@@ -13,7 +13,7 @@ This document records the verifiable on-chain state, deployed bytecode, and tran
 | EVM JSON-RPC | `https://evm-testnet.qore.host` |
 | Cosmos REST (LCD) | `https://api-testnet.qore.host` |
 | Block Explorer | `https://explore.qore.network` (Testnet toggle) |
-| Active Precompile `0x...0a01` | `pqcVerify(bytes,bytes,bytes) -> (bool)` — **VERIFIED** live (`true` valid / `false` tampered ML-DSA-87 sig) |
+| Active Precompile `0x...0a01` | `pqcVerify(bytes,bytes,bytes) -> (bool)` — **VERIFIED** live (`25,000 + 8/byte` ≈ `84k` precompile gas; `302,768` total EVM tx gas on Vault #1 rescue) |
 | Active Precompile `0x...0a02` | `pqcKeyStatus(address) -> (bool,uint8,bytes,bool)` — **VERIFIED** live (`[true, 1, true]` via deployed contract) |
 | Compiler | `solc 0.8.39` (`pragma solidity ^0.8.24`, optimizer `200`, `evmVersion: "paris"`) |
 | Compiled Creation Bytecode | `7,898 bytes` (`23` ABI entries in `contracts/BrankassVault.artifact.ts`) |
@@ -45,7 +45,8 @@ This document records the verifiable on-chain state, deployed bytecode, and tran
 | 4 | Create Vault (`createVault` — Dead Man's Switch + Veto Hash, `0.05 QOR`) | EVM + Precompile `0x...0a02` (`pqcKeyStatus`, `ownerPossessionProven: true`) | `0xba48b4572d5f4c0ccc89e717b7b34c46a3edb30c39e72c81f48b42f53bf88fd2` | **VERIFIED** (height `11092922`, `VaultCreated` #1) |
 | 5 | Owner Check-In (`heartbeat` on Vault #1) | EVM (`BrankassVault.heartbeat`, `gasUsed: 38,374`) | `0xc7d161ed9e38e49737c5f2d79df47eb3e9367a84f25ecf89b69f6bdbfec89e2e` | **VERIFIED** (height `11092937`, `HeartbeatRecorded`) |
 | 6 | Quantum Emergency Veto (`quantumEmergencyVeto` on Vault #1) | EVM + Precompile `0x...0a01` (`pqcVerify`, 4,627-byte ML-DSA-87 sig, `gasUsed: 302,768`) | `0xf8b97f726f1085b1816ceb369efcdb860ab775fb7bb0ce64faa9ab04b794bf8e` | **VERIFIED** (height `11093002`, `QuantumEmergencyVetoExecuted`) |
-| 7 | Beneficiary Maturity Claim (`claim`) | EVM (`BrankassVault.claim`) | `[OPTIONAL / NOT EXECUTED YET]` | Implemented (tested in Sandbox & unit tests) |
+| 7 | Create Vault #2 (`createVault` — `0.10 QOR`, 60s lock) | EVM + Precompile `0x...0a02` (`pqcKeyStatus`, `ownerPossessionProven: true`) | `0x57d5744a274d019cc518366f0d7ad5c04cb7021116384c226156674eb4db5b26` | **VERIFIED** (height `11094834`, `VaultCreated` #2) |
+| 8 | Beneficiary Maturity Claim (`claim` on Vault #2) | EVM (`BrankassVault.claim`, `gasUsed: 44,960`, Cosmos tx `34FF61B865F0936B68A07294B9239ED1A871C4E64CA93124F90DC53E557DB64C`) | `0xcaf40cf541a536f2525f206ea5681034b6c05e15a7ee01179b18868be9f73e37` | **VERIFIED** (height `11094880`, `VaultClaimed` `0.10 QOR`) |
 
 ---
 
