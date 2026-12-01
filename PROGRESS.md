@@ -12,6 +12,21 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
 6. Deploy frontend: Vercel.
 7. Repo publik: https://github.com/rebelchain/brankass
 
+
+## Temuan docs resmi (dibaca 1 Des 2026 via browser; sumber: build.qorechain.io/rules,/kits,/faq,/start; docs.qorechain.io/sdk/*, /qorex/*, /developer-guide/*, /build-before-qday/*)
+- Quantum Pass: pakai create-qorechain-dapp, connect QoreX, deploy testnet, SATU hybrid-signed tx. FAQ: bila app dibuat sebelum scaffold, taruh output create-qorechain-dapp di subfolder sendiri (mis. ), pertahankan strukturnya, konek QoreX + kirim hybrid tx di sana, sebut folder & command di README.
+- Kit detection: kit = nama package di dependency file; , ,  TIDAK auto-verified, dicek juri manual di repo.
+- Command: . Template: evm-solidity, fullstack-web, rollup-app, foundry, hardhat, viem-wagmi, cosmwasm. Workshop pakai  (ada ).
+- Node wajib 22.13+ untuk template hardhat (terpenuhi: 22.23.5).
+- Cek key PQC:  -> . Cek EVM window: .
+- Verifikasi hybrid tx:  lalu event  status .
+- QoreX native:  -> . EVM via EIP-6963 rdns . Paket: ,  (e2e).
+- EVM window:  dari ; blocks 1..17280, maxTxs 1..1000.
+- Precompile 0x0a01 (pqcVerify, gas 25000+8/byte) dan 0x0a02 (pqcKeyStatus 4-tuple, gas 2500): aktif di testnet Diana sejak 27 Okt 2026 (docs), TIDAK aktif di mainnet. Status Brankass: docs-supported, belum diuji kita.
+- Diana sekarang v3.2.10 (README Brankass menulis v3.2.9 -> perbaiki di Fase 2).
+- SDK: @qorechain/sdk 0.14.0, @qorechain/evm 0.14.0, @qorechain/pqc 0.2.3, @qorechain/wallet-adapter 0.6.0. Brankass belum pakai @qorechain/sdk.
+- Deadline/jadwal: build s.d. 2 Des 23:59 UTC; checks 3-5 Des; juri 6-15 Des; pengumuman 16 Des.
+
 ## Checklist step-by-step
 
 ### FASE 0 - Recon [x] (VERIFIED)
@@ -35,7 +50,7 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
 - GATE 2: tidak ada klaim yang bertentangan dengan kode
 
 ### FASE 3 - Alignment SDK & create-qorechain-dapp
-- [ ] 3.1 Baca docs resmi (browser subagent sedang berjalan)
+- [x] 3.1 Baca docs resmi (VERIFIED: browser subagent, lihat Temuan docs)
 - [ ] 3.2 `npx create-qorechain-dapp ref-app` di folder sementara, diff dengan Brankass
 - [ ] 3.3 Migrasi dependency/struktur yang perlu (tanpa menimpa kode Brankass)
 - [ ] 3.4 Verifikasi versi SDK/kit & API call sesuai docs
