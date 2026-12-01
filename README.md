@@ -225,6 +225,6 @@ lives in [`apps/scaffold`](apps/scaffold) (`cd apps/scaffold && npm install && n
 ## Credits & License
 
 - **QoreChain Kits & Scaffolder**: Built with [`create-qorechain-dapp`](https://build.qorechain.io/kits) (`evm-solidity` template in `apps/scaffold`), `@qorechain/evm`, `@qorechain/pqc`, and `@qorechain/wallet-adapter`.
-- **Open-Source Libraries**: Next.js, React, Tailwind CSS, `viem`, `solc`, `lucide-react`, and `motion`.
+- **Open-Source Libraries & Fonts**: Next.js, React, Tailwind CSS, `viem`, `solc`, `lucide-react`, `motion`, and self-hosted SIL OFL typefaces (`Instrument Sans`, `Instrument Serif`, `JetBrains Mono`).
 - **Conceptual Inspiration**: Inspired by post-quantum inheritance and time-lock vault patterns explored across Ethereum PQC research (including EthVaultPQ), re-architected from scratch in original code around QoreChain's native Cosmos + EVM precompile architecture (`0x...0a01`, `0x...0a02`, and `MsgOpenEVMWindow`).
 - **License**: Released under the [MIT License](LICENSE).

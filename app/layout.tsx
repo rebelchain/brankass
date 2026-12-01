@@ -1,30 +1,42 @@
 import type { Metadata } from "next";
-import { Instrument_Sans, Instrument_Serif, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const instrumentSans = Instrument_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const instrumentSans = localFont({
+  src: "./fonts/InstrumentSans-Latin.woff2",
+  weight: "400 700",
+  style: "normal",
   variable: "--font-instrument-sans",
   display: "swap",
 });
 
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
+const instrumentSerif = localFont({
+  src: [
+    {
+      path: "./fonts/InstrumentSerif-Regular.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./fonts/InstrumentSerif-Italic.woff2",
+      weight: "400",
+      style: "italic",
+    },
+  ],
   variable: "--font-instrument-serif",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const jetbrainsMono = localFont({
+  src: "./fonts/JetBrainsMono-Latin.woff2",
+  weight: "400 600",
+  style: "normal",
   variable: "--font-jetbrains-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://brankass.vercel.app"),
   title: "Brankass — Quantum-Safe Vaults on QoreChain",
   description:
     "Quantum-safe time-lock, dead man's switch, and on-chain ML-DSA-87 emergency veto vaults built natively on QoreChain Diana Testnet.",
@@ -33,12 +45,14 @@ export const metadata: Metadata = {
     description:
       "Lock long-term savings, vesting schedules, and digital inheritance on QoreChain with native ML-DSA-87 post-quantum enforcement.",
     type: "website",
+    images: ["/images/brankass-cover.jpg"],
   },
   twitter: {
     card: "summary_large_image",
     title: "Brankass — Quantum-Safe Vaults on QoreChain",
     description:
       "Quantum-safe time-lock, dead man's switch, and on-chain ML-DSA-87 emergency veto vaults on QoreChain.",
+    images: ["/images/brankass-cover.jpg"],
   },
 };
 
