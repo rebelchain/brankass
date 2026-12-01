@@ -35,10 +35,12 @@ interface QuantumReadinessPanelProps {
   lastHybridTxHash: string | null;
   isRefreshing: boolean;
   isOpeningWindow: boolean;
+  isDeployingContract: boolean;
   qorexNativeDetected: boolean;
   onRefresh: () => void;
   onSwitchNetwork: () => void;
   onOpenEvmWindow: () => void;
+  onDeployContract: () => void;
   onResetSandbox: () => void;
   onConnectWallet: () => void;
 }
@@ -56,10 +58,12 @@ export default function QuantumReadinessPanel({
   lastHybridTxHash,
   isRefreshing,
   isOpeningWindow,
+  isDeployingContract,
   qorexNativeDetected,
   onRefresh,
   onSwitchNetwork,
   onOpenEvmWindow,
+  onDeployContract,
   onResetSandbox,
   onConnectWallet,
 }: QuantumReadinessPanelProps) {
@@ -298,12 +302,44 @@ export default function QuantumReadinessPanel({
                     ? shortenAddress(contractAddress, 8, 6)
                     : "Not deployed yet"}
               </div>
-              <div className="mt-1 text-xs text-[#696C64]">
-                {mode === "sandbox"
-                  ? "Local sandbox verifier"
-                  : contractAddress
-                    ? "Diana Testnet (9800)"
-                    : "Run npm run deploy, then paste 0x…"}
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#696C64]">
+                {mode === "sandbox" ? (
+                  <span>Local sandbox verifier</span>
+                ) : contractAddress ? (
+                  <>
+                    <span>Diana Testnet (9800)</span>
+                    {walletAddress && (
+                      <button
+                        type="button"
+                        onClick={onDeployContract}
+                        disabled={isDeployingContract}
+                        className="underline underline-offset-2 hover:text-[#151615] disabled:opacity-50 cursor-pointer"
+                      >
+                        {isDeployingContract ? "Deploying…" : "Deploy new"}
+                      </button>
+                    )}
+                  </>
+                ) : walletAddress ? (
+                  <button
+                    type="button"
+                    onClick={onDeployContract}
+                    disabled={isDeployingContract || !evmWindow?.live}
+                    title={
+                      evmWindow?.live
+                        ? "Deploy BrankassVault directly via QoreX"
+                        : "Open an EVM authorisation window first"
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FA7F62] text-[#151615] text-[11px] font-semibold hover:bg-[#f57456] disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <span>
+                      {isDeployingContract
+                        ? "Deploying contract…"
+                        : "Deploy Vault Contract"}
+                    </span>
+                  </button>
+                ) : (
+                  <span>Connect QoreX to deploy or set 0x…</span>
+                )}
               </div>
             </>
           )}

@@ -12,7 +12,10 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { brankassVaultAbi } from "@/contracts/BrankassVault.artifact";
+import {
+  brankassVaultAbi,
+  brankassVaultBytecode,
+} from "@/contracts/BrankassVault.artifact";
 import {
   DEFAULT_CONTRACT_ADDRESS,
   DIANA_CHAIN_ID,
@@ -104,6 +107,7 @@ export default function BrankassWorkspace() {
   // Async flags & banner
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isOpeningWindow, setIsOpeningWindow] = useState(false);
+  const [isDeployingContract, setIsDeployingContract] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [busyVaultId, setBusyVaultId] = useState<bigint | null>(null);
   const [isLoadingVaults, setIsLoadingVaults] = useState(false);
@@ -304,14 +308,55 @@ export default function BrankassWorkspace() {
         text: "Hybrid-signed MsgOpenEVMWindow confirmed on QoreChain Diana! Refreshing window status…",
         txHash: res.txHash,
       });
-      // Give the node ~1.5s to index the new block and advance account sequence/nonce
+      // Give the node time (~3-6s) to index the new block and advance account sequence/nonce
       window.setTimeout(() => {
         refreshLiveState(walletAddress, contractAddress);
-      }, 1500);
+      }, 3000);
+      window.setTimeout(() => {
+        refreshLiveState(walletAddress, contractAddress);
+      }, 6500);
     } catch (err) {
       setBanner({ kind: "error", text: explainQoreChainError(err) });
     } finally {
       setIsOpeningWindow(false);
+    }
+  }
+
+  async function handleDeployContract() {
+    if (!activeProvider || !walletAddress) {
+      setBanner({ kind: "error", text: "Connect QoreX (Coin-60 account) first." });
+      return;
+    }
+    setBanner(null);
+    setIsDeployingContract(true);
+    try {
+      const walletClient = createDianaWalletClient(activeProvider, walletAddress);
+      const publicClient = createDianaPublicClient();
+      const txHash = await walletClient.deployContract({
+        abi: brankassVaultAbi,
+        bytecode: brankassVaultBytecode,
+        args: [],
+      });
+      setBanner({
+        kind: "info",
+        text: "BrankassVault deployment submitted. Waiting for Diana Testnet confirmation…",
+        txHash,
+      });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+      if (!receipt.contractAddress) {
+        throw new Error("Deployment receipt did not include a contract address.");
+      }
+      handleContractAddressChange(receipt.contractAddress);
+      await refreshLiveState(walletAddress, receipt.contractAddress);
+      setBanner({
+        kind: "success",
+        text: `BrankassVault deployed at ${receipt.contractAddress} (block #${receipt.blockNumber.toString()}).`,
+        txHash,
+      });
+    } catch (err) {
+      setBanner({ kind: "error", text: explainQoreChainError(err) });
+    } finally {
+      setIsDeployingContract(false);
     }
   }
 
@@ -853,12 +898,14 @@ export default function BrankassWorkspace() {
           }
           isRefreshing={isRefreshing}
           isOpeningWindow={isOpeningWindow}
+          isDeployingContract={isDeployingContract}
           qorexNativeDetected={qorexNativeDetected}
           onRefresh={() => {
             if (walletAddress) refreshLiveState(walletAddress, contractAddress);
           }}
           onSwitchNetwork={handleSwitchNetwork}
           onOpenEvmWindow={handleOpenEvmWindow}
+          onDeployContract={handleDeployContract}
           onResetSandbox={handleResetSandbox}
           onConnectWallet={() => {
             discoverEip6963Providers().then(setProviders).catch(() => {});
