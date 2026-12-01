@@ -62,6 +62,7 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
 - GATE 3: build bersih di WSL
 
 ### FASE 4 - Core path Quantum Pass (P0)
+- [x] 4.0 Cek read-only endpoint testnet (2026-12-01 ~12:22 UTC, VERIFIED): REST `node_info` -> network `qorechain-diana`; EVM `eth_chainId` -> `0x2648` (=9800); `eth_call` ke precompile `0x...0a02` (`pqcKeyStatus(address)`, selector `0x850dfe51`, arg dummy) -> mengembalikan ABI 4-tuple valid (registered=false untuk alamat dummy). Jadi 0x0a02 benar-benar aktif di Diana. 0x0a01 belum diuji.
 - [ ] 4.1 Cek status akun & key PQC via REST (read-only)
 - [ ] 4.2 Satu hybrid-signed tx dari alur nyata aplikasi (tx.bankSend atau MsgOpenEVMWindow, sesuai docs)
 - [ ] 4.3 Catat qor1..., tx hash, link explorer di PROOF.md
