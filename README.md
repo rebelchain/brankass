@@ -21,7 +21,7 @@ Brankass is a zero-backend, pure on-chain vault dApp engineered for **Build Befo
 - [Deployments & Evidence](#deployments--evidence)
 - [Quick Start](#quick-start)
 - [Repository Layout](#repository-layout)
-- [Quantum Pass Checklist](#quantum-pass-checklist)
+- [Quantum Pass Checklist & Feature Status](#quantum-pass-checklist--feature-status)
 - [Credits & License](#credits--license)
 
 ---

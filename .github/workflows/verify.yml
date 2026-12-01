@@ -1,0 +1,62 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_live_verify:
+        description: "Also run live Diana Testnet & Vercel claim verification (scripts/verify.sh)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, Test & Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Repository hygiene & README link check
+        run: npm run check:hygiene
+
+      - name: Deterministic Solidity artifact verification
+        run: |
+          npm run compile
+          git diff --exit-code contracts/BrankassVault.artifact.ts
+
+      - name: Typecheck Brankass & create-qorechain-dapp scaffold
+        run: |
+          npm run typecheck
+          cd apps/scaffold && npm install --no-audit --no-fund && npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit & edge-case tests
+        run: npm test
+
+      - name: Production Next.js build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build
+
+      - name: Optional live Diana Testnet claim check
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_live_verify == true }}
+        run: bash scripts/verify.sh

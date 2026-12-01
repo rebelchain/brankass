@@ -10,6 +10,8 @@
     "clean": "next clean",
     "compile": "tsx scripts/compile.ts",
     "deploy": "tsx --env-file=.env scripts/deploy.ts",
+    "check:hygiene": "node scripts/check-hygiene.mjs",
+    "verify:claims": "bash scripts/verify.sh",
     "test": "tsx --test tests/*.test.ts",
     "test:live": "tsx scripts/verify-precompiles.ts",
     "typecheck": "tsc --noEmit"
