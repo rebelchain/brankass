@@ -84,8 +84,9 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
 - GATE 4: **LOLOS**. Sisa opsional untuk demo makin kuat: jalankan 1x `Hybrid Check-In`, `createVault`, `heartbeat`, `quantumEmergencyVeto` di live testnet.
 
 ### FASE 5 - MVP + test
-- [ ] 5.1 Unit test kontrak/helper, 5.2 edge case (saldo kurang, key belum terdaftar, jaringan salah, wallet reject, RPC timeout, input invalid), 5.3 e2e dengan qorex-wallet-mock bila relevan
-- GATE 5: semua test hijau
+- [x] 5.1 Unit & edge-case tests (`tests/brankass.test.ts`, `npm test` via `tsx --test`): **10/10 PASS** (1.7s, VERIFIED) — ML-DSA-87 keygen/sign/verify, anti-frontrun recovery tamper, nonce replay, malformed keyfile, `MsgSend` protobuf encoding, wallet rejection / nonce / revert / RPC timeout error mapping, sandbox emergency veto state checks, config formatters, and compiled ABI/bytecode integrity.
+- [x] 5.2 Live read-only testnet precompile test (`npm run test:live` -> `scripts/verify-precompiles.ts`): **PASS** (VERIFIED).
+- GATE 5: **LOLOS** (`npm test` 10/10 + `typecheck` + `lint` hijau).
 
 ### FASE 6 - Deploy Vercel
 - [ ] 6.1 Env di Vercel, 6.2 smoke test URL live
