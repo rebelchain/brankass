@@ -24,7 +24,7 @@ export default function CoastalHero() {
     <div className="min-h-screen w-full bg-[#F8E6DD] text-[#151615] p-3 sm:p-4 lg:p-5 flex flex-col">
       {/* Main Split Frame */}
       <div className="flex-1 w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 lg:gap-5 items-stretch">
-        {/* LEFT PANEL: Coastal Cliffs Editorial Visual + Floating Brankass Preview Cards */}
+        {/* LEFT PANEL: Architectural Post-Quantum Vault Visual + Floating Preview Cards */}
         <motion.section
           initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.985 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -41,13 +41,13 @@ export default function CoastalHero() {
             className="object-cover object-center"
           />
 
-          {/* Measured scrim for legibility across bright sky and dark meadow */}
+          {/* Measured scrim for legibility across vault interior and dark floor */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#151615]/15 via-transparent to-[#151615]/75"
           />
 
-          {/* Subtle top coastal dust specks (pure visual detail from reference) */}
+          {/* Subtle top ambient lattice nodes */}
           <svg
             aria-hidden="true"
             className="pointer-events-none absolute top-6 left-8 w-44 h-16 opacity-60"
