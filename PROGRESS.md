@@ -89,11 +89,13 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
 - GATE 5: **LOLOS** (`npm test` 10/10 + `typecheck` + `lint` hijau).
 
 ### FASE 6 - Deploy Vercel
-- [ ] 6.1 Env di Vercel, 6.2 smoke test URL live
-- GATE 6: alur utama jalan di URL live
+- [x] 6.1 Deploy frontend ke Vercel: `https://brankass.vercel.app` (`/app` juga live, env `NEXT_PUBLIC_BRANKASS_CONTRACT_ADDRESS` terpasang).
+- [x] 6.2 Smoke test URL live (2026-12-01 ~14:31 UTC, VERIFIED): HTTP 200 untuk `/` dan `/app`, plus transaksi **Hybrid Check-In (`MsgSend`)** berhasil dari URL live (`55070CA9B15C174CA88B976D1FB9561950F96960045728877152FBA6FE7B45F0`, height `11092234`, memo `Brankass: ML-DSA-87 hybrid check-in`, `PQCHybridSignature`, `pqc_hybrid_verify: verified`).
+- GATE 6: **LOLOS**.
 
 ### FASE 7 - Polish & demo
-- [ ] state loading/error/empty, mobile, link explorer; skrip video 3 menit; outline pitch
+- [x] Skrip video demo <= 3 menit + outline pitch deck dibuat di `docs/DEMO_SCRIPT.md`.
+- [ ] Menunggu tx hash live `createVault`, `heartbeat`, `quantumEmergencyVeto` dari Azhar untuk melengkapi `PROOF.md`.
 
 ### FASE 8 - Paket submission
 - [ ] README final, AI_USAGE, cek final (repo publik, LICENSE terdeteksi, no secret, build dari clone baru, link hidup)

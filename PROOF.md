@@ -41,7 +41,7 @@ This document records the verifiable on-chain state, deployed bytecode, and tran
 | 0 | Register ML-DSA-87 Key (`MsgRegisterPQCKeyV2`) | Cosmos Native (`algorithm_id: dilithium5`, `possession_proven: true`) | `5111FC2042AC672717DD0A352FE115E7CBA2392744F9E3733D1C76BDE2DB7495` | **VERIFIED** (height `11034855`) |
 | 1 | Open EVM Authorisation Window (`MsgOpenEVMWindow`) | Cosmos Native **Hybrid** (`PQCHybridSignature`, `pqc_hybrid_verify: verified`) | `87C43CA70F78D2311502001F3316EC91611165D874B4ABFD3C6A2A777E0BCE36` | **VERIFIED** (height `11087795`) |
 | 2 | Deploy `BrankassVault.sol` | EVM (`MsgEthereumTx` inside active EVM window) | `0xebd63095611efc7c0e96f3223b3362401bf78ff34a82b0aa00997ecbd9f26dd6` | **VERIFIED** (height `11087939`) |
-| 3 | App Hybrid Check-In (`MsgSend` via Brankass UI) | Cosmos Native **Hybrid** (`qorexSignAndBroadcast`) | `[PENDING_USER_EXECUTION]` | Pending |
+| 3 | App Hybrid Check-In (`MsgSend` via Brankass UI on Vercel) | Cosmos Native **Hybrid** (`qorexSignAndBroadcast`, memo: `Brankass: ML-DSA-87 hybrid check-in`) | `55070CA9B15C174CA88B976D1FB9561950F96960045728877152FBA6FE7B45F0` | **VERIFIED** (height `11092234`) |
 | 4 | Create Vault (`createVault` — Dead Man's Switch + Veto Hash) | EVM + Precompile `0x...0a02` (`pqcKeyStatus`) | `[PENDING_USER_EXECUTION]` | Pending |
 | 5 | Owner Check-In (`heartbeat`) | EVM (`BrankassVault.heartbeat`) | `[PENDING_USER_EXECUTION]` | Pending |
 | 6 | Quantum Emergency Veto (`quantumEmergencyVeto`) | EVM + Precompile `0x...0a01` (`pqcVerify`, 4,627-byte ML-DSA-87 sig) | `[PENDING_USER_EXECUTION]` | Pending |
