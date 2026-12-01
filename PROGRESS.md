@@ -55,7 +55,8 @@ Aturan: build pelan-pelan, satu step = satu commit kecil + push. Step baru "[x]"
 
 ### FASE 3 - Alignment SDK & create-qorechain-dapp
 - [x] 3.1 Baca docs resmi (VERIFIED: browser subagent, lihat Temuan docs)
-- [x] 3.2 Scaffold resmi  di  (VERIFIED: npm install 20 paket, tsc bersih; root typecheck tetap bersih,  dikecualikan dari tsconfig root)
+- [x] 3.2 Scaffold resmi dengan `npx create-qorechain-dapp@latest scaffold --template evm-solidity --network testnet --package-manager npm --yes --no-install` di `apps/scaffold` (VERIFIED: npm install 20 paket, tsc bersih; root typecheck tetap bersih; `apps` dikecualikan dari tsconfig root). Deploy script Brankass memakai API yang sama dengan template (createEvmClient, deployContract, evmAccountFromPrivateKey).
+- Catatan Fase 3.4: `lib/qorechain/network.ts` memakai `openEvmWindowMsg` + `qorexSignAndBroadcast` dari `@qorechain/wallet-adapter` (sesuai docs); belum diuji dengan QoreX asli. REST fallback PQC memakai field `pqc_public_key`/`found`; docs menyebut respons `{found, account}` -> perlu dicek ke respons nyata di Fase 4.1.
 - [ ] 3.3 Migrasi dependency/struktur yang perlu (tanpa menimpa kode Brankass)
 - [ ] 3.4 Verifikasi versi SDK/kit & API call sesuai docs
 - GATE 3: build bersih di WSL
