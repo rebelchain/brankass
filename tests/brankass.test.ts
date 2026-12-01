@@ -228,6 +228,36 @@ describe("Sandbox emergency veto verification & edge cases", () => {
     });
     assert.equal(closedVault.ok, false);
   });
+
+  it("allows an unrelated third-party relayer to execute emergency veto to a fresh safe wallet", () => {
+    const state = createInitialSandboxState();
+    const activeVault = state.vaults.find((v) => v.status === "ACTIVE")!;
+    const kf = generateVetoKeyFile();
+    const vaultWithKey = {
+      ...activeVault,
+      owner: "0x1111111111111111111111111111111111111111" as const,
+      beneficiary: "0x2222222222222222222222222222222222222222" as const,
+      vetoPubkeyHash: kf.pubkeyKeccakHash,
+    };
+    const safeDestination = "0x3333333333333333333333333333333333333333" as const;
+
+    const msg = buildVetoMessageHex({
+      chainId: DIANA_CHAIN_ID,
+      contractAddress: SANDBOX_CONTRACT,
+      vaultId: vaultWithKey.id,
+      recoveryAddress: safeDestination,
+      nonce: vaultWithKey.vetoNonce,
+    });
+    const sig = signVetoMessage(kf.secretKeyHex, msg);
+
+    const res = verifySandboxEmergencyVeto({
+      vault: vaultWithKey,
+      pubkeyHex: kf.publicKeyHex,
+      signatureHex: sig,
+      recoveryAddress: safeDestination,
+    });
+    assert.equal(res.ok, true);
+  });
 });
 
 describe("Config formatters & BrankassVault compiled artifact", () => {

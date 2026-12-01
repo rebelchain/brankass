@@ -102,6 +102,7 @@ export default function BrankassWorkspace() {
   const [qorexNativeDetected, setQorexNativeDetected] = useState(false);
   const [contractAddress, setContractAddress] = useState<string>(DEFAULT_CONTRACT_ADDRESS);
   const [liveVaults, setLiveVaults] = useState<VaultRecord[]>([]);
+  const [liveVetoVaults, setLiveVetoVaults] = useState<VaultRecord[]>([]);
   const [lastLiveHybridTx, setLastLiveHybridTx] = useState<string | null>(null);
 
   // Async flags & banner
@@ -140,97 +141,188 @@ export default function BrankassWorkspace() {
     saveSandboxState(next);
   }, []);
 
-  const refreshLiveState = useCallback(async (addr: Address, cAddr: string) => {
-    setIsRefreshing(true);
-    try {
+  const mapOnChainVault = useCallback(
+    (v: {
+      id: bigint;
+      owner: Address;
+      beneficiary: Address;
+      amount: bigint;
+      mode: number;
+      status: number;
+      createdAt: bigint;
+      unlockTime: bigint;
+      heartbeatInterval: bigint;
+      lastHeartbeat: bigint;
+      noteHash: Hex;
+      vetoPubkeyHash: Hex;
+      ownerPossessionProven: boolean;
+      strictPoP: boolean;
+      vetoNonce: bigint;
+    }): VaultRecord => ({
+      id: v.id,
+      owner: v.owner,
+      beneficiary: v.beneficiary,
+      amount: v.amount,
+      mode: MODE_NAMES[Number(v.mode)] ?? "TIMELOCK",
+      status: STATUS_NAMES[Number(v.status)] ?? "ACTIVE",
+      createdAt: Number(v.createdAt),
+      unlockTime: Number(v.unlockTime),
+      heartbeatInterval: Number(v.heartbeatInterval),
+      lastHeartbeat: Number(v.lastHeartbeat),
+      noteHash: v.noteHash,
+      vetoPubkeyHash: v.vetoPubkeyHash,
+      ownerPossessionProven: v.ownerPossessionProven,
+      strictPoP: v.strictPoP,
+      vetoNonce: v.vetoNonce,
+    }),
+    [],
+  );
+
+  const refreshPublicVetoVaults = useCallback(
+    async (cAddr: string) => {
+      if (!cAddr || !isAddress(cAddr)) {
+        setLiveVetoVaults([]);
+        return;
+      }
+      try {
+        const publicClient = createDianaPublicClient();
+        const total = await publicClient.readContract({
+          address: cAddr as Address,
+          abi: brankassVaultAbi,
+          functionName: "vaultCount",
+        });
+        if (total <= BigInt(0)) {
+          setLiveVetoVaults([]);
+          return;
+        }
+        const maxScan = BigInt(25);
+        const start = total > maxScan ? total - maxScan + BigInt(1) : BigInt(1);
+        const ids: bigint[] = [];
+        for (let i = total; i >= start; i -= BigInt(1)) {
+          ids.push(i);
+        }
+        const fetched = await Promise.all(
+          ids.map((id) =>
+            publicClient.readContract({
+              address: cAddr as Address,
+              abi: brankassVaultAbi,
+              functionName: "getVault",
+              args: [id],
+            }),
+          ),
+        );
+        setLiveVetoVaults(fetched.filter((v) => v.id > BigInt(0)).map(mapOnChainVault));
+      } catch {
+        setLiveVetoVaults([]);
+      }
+    },
+    [mapOnChainVault],
+  );
+
+  const handleLookupLiveVault = useCallback(
+    async (vaultId: bigint): Promise<VaultRecord | null> => {
+      if (!contractAddress || !isAddress(contractAddress) || vaultId <= BigInt(0)) {
+        return null;
+      }
       const publicClient = createDianaPublicClient();
-      const [bal, pqc, win] = await Promise.all([
-        publicClient.getBalance({ address: addr }).catch(() => null),
-        fetchAccountPqcStatus(addr),
-        fetchLiveEvmWindow(addr),
-      ]);
-      setBalanceWei(bal);
-      setPqcStatus(pqc);
-      setEvmWindow(win);
+      const raw = await publicClient.readContract({
+        address: contractAddress as Address,
+        abi: brankassVaultAbi,
+        functionName: "getVault",
+        args: [vaultId],
+      });
+      if (raw.id === BigInt(0)) return null;
+      const record = mapOnChainVault(raw);
+      setLiveVetoVaults((prev) => {
+        const filtered = prev.filter((item) => item.id !== record.id);
+        return [record, ...filtered];
+      });
+      return record;
+    },
+    [contractAddress, mapOnChainVault],
+  );
 
-      if (cAddr && isAddress(cAddr)) {
-        setIsLoadingVaults(true);
-        try {
-          const [ownedIds, beneficiaryIds] = await Promise.all([
-            publicClient.readContract({
-              address: cAddr as Address,
-              abi: brankassVaultAbi,
-              functionName: "getOwnerVaults",
-              args: [addr],
-            }),
-            publicClient.readContract({
-              address: cAddr as Address,
-              abi: brankassVaultAbi,
-              functionName: "getBeneficiaryVaults",
-              args: [addr],
-            }),
-          ]);
+  const refreshLiveState = useCallback(
+    async (addr: Address, cAddr: string) => {
+      setIsRefreshing(true);
+      try {
+        const publicClient = createDianaPublicClient();
+        const [bal, pqc, win] = await Promise.all([
+          publicClient.getBalance({ address: addr }).catch(() => null),
+          fetchAccountPqcStatus(addr),
+          fetchLiveEvmWindow(addr),
+          refreshPublicVetoVaults(cAddr),
+        ]);
+        setBalanceWei(bal);
+        setPqcStatus(pqc);
+        setEvmWindow(win);
 
-          const uniqueIds = Array.from(
-            new Set([...ownedIds, ...beneficiaryIds].map((id) => id.toString())),
-          )
-            .map((s) => BigInt(s))
-            .sort((a, b) => Number(b - a));
-
-          const fetched = await Promise.all(
-            uniqueIds.map((id) =>
+        if (cAddr && isAddress(cAddr)) {
+          setIsLoadingVaults(true);
+          try {
+            const [ownedIds, beneficiaryIds] = await Promise.all([
               publicClient.readContract({
                 address: cAddr as Address,
                 abi: brankassVaultAbi,
-                functionName: "getVault",
-                args: [id],
+                functionName: "getOwnerVaults",
+                args: [addr],
               }),
-            ),
-          );
+              publicClient.readContract({
+                address: cAddr as Address,
+                abi: brankassVaultAbi,
+                functionName: "getBeneficiaryVaults",
+                args: [addr],
+              }),
+            ]);
 
-          const mapped: VaultRecord[] = fetched.map((v) => ({
-            id: v.id,
-            owner: v.owner,
-            beneficiary: v.beneficiary,
-            amount: v.amount,
-            mode: MODE_NAMES[Number(v.mode)] ?? "TIMELOCK",
-            status: STATUS_NAMES[Number(v.status)] ?? "ACTIVE",
-            createdAt: Number(v.createdAt),
-            unlockTime: Number(v.unlockTime),
-            heartbeatInterval: Number(v.heartbeatInterval),
-            lastHeartbeat: Number(v.lastHeartbeat),
-            noteHash: v.noteHash,
-            vetoPubkeyHash: v.vetoPubkeyHash,
-            ownerPossessionProven: v.ownerPossessionProven,
-            strictPoP: v.strictPoP,
-            vetoNonce: v.vetoNonce,
-          }));
-          setLiveVaults(mapped);
-        } catch {
+            const uniqueIds = Array.from(
+              new Set([...ownedIds, ...beneficiaryIds].map((id) => id.toString())),
+            )
+              .map((s) => BigInt(s))
+              .sort((a, b) => Number(b - a));
+
+            const fetched = await Promise.all(
+              uniqueIds.map((id) =>
+                publicClient.readContract({
+                  address: cAddr as Address,
+                  abi: brankassVaultAbi,
+                  functionName: "getVault",
+                  args: [id],
+                }),
+              ),
+            );
+
+            setLiveVaults(fetched.map(mapOnChainVault));
+          } catch {
+            setLiveVaults([]);
+          } finally {
+            setIsLoadingVaults(false);
+          }
+        } else {
           setLiveVaults([]);
-        } finally {
-          setIsLoadingVaults(false);
         }
-      } else {
-        setLiveVaults([]);
+      } finally {
+        setIsRefreshing(false);
       }
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, []);
+    },
+    [mapOnChainVault, refreshPublicVetoVaults],
+  );
 
   useEffect(() => {
-    if (mode !== "live" || !walletAddress) return;
+    if (mode !== "live") return;
     let cancelled = false;
     Promise.resolve().then(() => {
-      if (!cancelled) {
+      if (cancelled) return;
+      if (walletAddress) {
         void refreshLiveState(walletAddress, contractAddress);
+      } else {
+        void refreshPublicVetoVaults(contractAddress);
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [mode, walletAddress, contractAddress, refreshLiveState]);
+  }, [mode, walletAddress, contractAddress, refreshLiveState, refreshPublicVetoVaults]);
 
   async function handleConnectProvider(item: DiscoveredProvider) {
     setBanner(null);
@@ -938,11 +1030,13 @@ export default function BrankassWorkspace() {
         {tab === "veto" && (
           <EmergencyVetoPanel
             mode={mode}
-            vaults={displayedVaults}
+            vaults={mode === "sandbox" ? sandbox.vaults : liveVetoVaults}
             initialVaultId={vetoTargetId}
             contractAddress={(isAddress(contractAddress) ? contractAddress : "") as Address | ""}
+            walletAddress={walletAddress}
             sandboxDemoKey={sandbox.demoVetoKey}
             isSubmitting={isSubmitting}
+            onLookupVault={mode === "live" ? handleLookupLiveVault : undefined}
             onExecuteVeto={handleExecuteVeto}
           />
         )}

@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { type Address, type Hex, getAddress, isAddress } from "viem";
 import {
+  AlertCircle,
   CheckCircle2,
   ExternalLink,
   KeyRound,
+  Search,
   ShieldAlert,
   Upload,
 } from "lucide-react";
@@ -37,13 +39,18 @@ export interface VetoExecutionPayload {
   messageHex: Hex;
 }
 
+const SANDBOX_SAMPLE_RECOVERY =
+  "0x99F2A8b7C6D5e4F3a2b1C0d9e8F7A6B5c4D3e2F1";
+
 interface EmergencyVetoPanelProps {
   mode: "sandbox" | "live";
   vaults: VaultRecord[];
   initialVaultId: bigint | null;
   contractAddress: Address | "";
+  walletAddress: Address | null;
   sandboxDemoKey: VetoKeyFile;
   isSubmitting: boolean;
+  onLookupVault?: (vaultId: bigint) => Promise<VaultRecord | null>;
   onExecuteVeto: (
     payload: VetoExecutionPayload,
   ) => Promise<{ txHash: Hex } | null>;
@@ -54,8 +61,10 @@ export default function EmergencyVetoPanel({
   vaults,
   initialVaultId,
   contractAddress,
+  walletAddress,
   sandboxDemoKey,
   isSubmitting,
+  onLookupVault,
   onExecuteVeto,
 }: EmergencyVetoPanelProps) {
   const vetoableVaults = vaults.filter(
@@ -67,11 +76,48 @@ export default function EmergencyVetoPanel({
       ? initialVaultId.toString()
       : (vetoableVaults[0]?.id.toString() ?? ""),
   );
+  const [lookupInput, setLookupInput] = useState<string>("");
+  const [isLookingUp, setIsLookingUp] = useState<boolean>(false);
   const [loadedKey, setLoadedKey] = useState<VetoKeyFile | null>(null);
-  const [recoveryAddress, setRecoveryAddress] = useState<string>(
-    "0x99F2A8b7C6D5e4F3a2b1C0d9e8F7A6B5c4D3e2F1",
+  const [sandboxRecovery, setSandboxRecovery] = useState<string>(
+    SANDBOX_SAMPLE_RECOVERY,
   );
+  const [liveRecovery, setLiveRecovery] = useState<string>("");
+  const recoveryAddress = mode === "sandbox" ? sandboxRecovery : liveRecovery;
+  const setRecoveryAddress =
+    mode === "sandbox" ? setSandboxRecovery : setLiveRecovery;
   const [parseError, setParseError] = useState<string | null>(null);
+
+  async function handleLookupById() {
+    if (!onLookupVault) return;
+    setParseError(null);
+    const clean = lookupInput.trim().replace(/^#/, "");
+    if (!/^\d+$/.test(clean) || BigInt(clean) <= BigInt(0)) {
+      setParseError("Enter a valid positive Vault ID (e.g. 1).");
+      return;
+    }
+    setIsLookingUp(true);
+    try {
+      const found = await onLookupVault(BigInt(clean));
+      if (!found) {
+        setParseError(`Vault #${clean} does not exist on this contract.`);
+        return;
+      }
+      if (found.status !== "ACTIVE") {
+        setParseError(`Vault #${clean} is already ${found.status} and cannot be vetoed.`);
+        return;
+      }
+      if (found.vetoPubkeyHash === ZERO_BYTES32) {
+        setParseError(`Vault #${clean} was created without an ML-DSA-87 veto key.`);
+        return;
+      }
+      setSelectedId(found.id.toString());
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : "Could not look up vault on-chain.");
+    } finally {
+      setIsLookingUp(false);
+    }
+  }
   const [receipt, setReceipt] = useState<{
     txHash: Hex;
     vaultId: bigint;
@@ -213,16 +259,41 @@ export default function EmergencyVetoPanel({
 
         {/* Step 1: Pick Vault */}
         <div>
-          <label
-            htmlFor="veto-vault"
-            className="block text-xs font-medium text-[#151615]"
-          >
-            01. Select armed vault
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="veto-vault"
+              className="block text-xs font-medium text-[#151615]"
+            >
+              01. Select armed vault {mode === "live" && "(any owner / relayer rescue)"}
+            </label>
+            {mode === "live" && onLookupVault && (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={lookupInput}
+                  onChange={(e) => setLookupInput(e.target.value)}
+                  placeholder="Vault ID #"
+                  aria-label="Lookup on-chain Vault ID"
+                  className="w-24 px-2.5 py-1 rounded-lg bg-[#FAF9F5] border border-[#151615]/15 font-mono text-xs text-[#151615]"
+                />
+                <button
+                  type="button"
+                  onClick={handleLookupById}
+                  disabled={isLookingUp}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EFF2E9] text-[#151615] text-xs font-medium hover:bg-[#e3e8db] disabled:opacity-50 cursor-pointer"
+                >
+                  <Search className="w-3 h-3" />
+                  <span>{isLookingUp ? "Loading…" : "Lookup"}</span>
+                </button>
+              </div>
+            )}
+          </div>
           {vetoableVaults.length === 0 ? (
             <p className="mt-2 text-xs text-[#696C64]">
-              No active vaults with an ML-DSA-87 veto key found. Create a vault
-              with a generated veto key first.
+              {mode === "live"
+                ? "No active armed vaults currently open on-chain (or enter a Vault ID above to inspect)."
+                : "No active vaults with an ML-DSA-87 veto key found. Create a vault with a generated veto key first."}
             </p>
           ) : (
             <select
@@ -295,7 +366,11 @@ export default function EmergencyVetoPanel({
                 keyMatchesVault ? "text-[#16A34A]" : "text-[#DC2626]"
               }`}
             >
-              <CheckCircle2 className="w-3.5 h-3.5" />
+              {keyMatchesVault ? (
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              )}
               <span>
                 {keyMatchesVault
                   ? `Public key matches Vault #${selectedVault.id.toString()} on-chain commitment (${ML_DSA_87_PUBKEY_BYTES} bytes)`
@@ -307,18 +382,29 @@ export default function EmergencyVetoPanel({
 
         {/* Step 3: Safe Recovery Destination */}
         <div>
-          <label
-            htmlFor="veto-recovery"
-            className="block text-xs font-medium text-[#151615]"
-          >
-            03. Safe recovery destination address (0x…)
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="veto-recovery"
+              className="block text-xs font-medium text-[#151615]"
+            >
+              03. Safe recovery destination address (0x…)
+            </label>
+            {mode === "live" && walletAddress && (
+              <button
+                type="button"
+                onClick={() => setRecoveryAddress(walletAddress)}
+                className="text-xs font-medium text-[#2C3426] underline underline-offset-4 hover:text-[#FA7F62] cursor-pointer"
+              >
+                Use connected wallet
+              </button>
+            )}
+          </div>
           <input
             id="veto-recovery"
             type="text"
             value={recoveryAddress}
             onChange={(e) => setRecoveryAddress(e.target.value)}
-            placeholder="0x…"
+            placeholder="0x… (safe recovery wallet address)"
             className="mt-2 w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F5] border border-[#151615]/12 font-mono text-sm text-[#151615]"
           />
         </div>
@@ -331,8 +417,8 @@ export default function EmergencyVetoPanel({
 
         <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
           <div className="text-xs text-[#696C64] font-mono tabular-nums">
-            Signature: {ML_DSA_87_SIGNATURE_BYTES.toLocaleString()} bytes · ~90k
-            precompile gas
+            Signature: {ML_DSA_87_SIGNATURE_BYTES.toLocaleString()} bytes · ~84k
+            precompile / ~303k tx gas
           </div>
           <button
             type="submit"
@@ -405,9 +491,10 @@ export default function EmergencyVetoPanel({
         <p className="text-xs leading-relaxed text-[#696C64]">
           On QoreChain Diana Testnet, precompile{" "}
           <span className="font-mono text-[#151615]">0x…0a01</span> verifies the
-          raw ML-DSA-87 signature natively in ~90,000 gas—and Brankass discards
-          both the 2,592-byte public key and 4,627-byte signature after
-          verification so contract state stays tiny.
+          raw ML-DSA-87 signature natively in ~84,000 precompile gas (302,768
+          total tx gas measured on Diana)—and Brankass discards both the
+          2,592-byte public key and 4,627-byte signature after verification so
+          contract state stays tiny.
         </p>
         <div className="pt-3 border-t border-[#151615]/10 text-[11px] font-mono text-[#151615] space-y-1">
           <div>Domain: BRANKASS-VETO-V1</div>
