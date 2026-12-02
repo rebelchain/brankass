@@ -12,7 +12,8 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { DIANA_EXPLORER_URL } from "@/lib/qorechain/config";
+import { DIANA_EXPLORER_URL, GITHUB_REPO_URL } from "@/lib/qorechain/config";
+import JudgeFaqSection, { GitHubMark } from "@/components/landing/JudgeFaqSection";
 
 export default function CoastalHero() {
   const prefersReducedMotion = useReducedMotion();
@@ -188,13 +189,26 @@ export default function CoastalHero() {
               brankass
             </Link>
 
-            <Link
-              href="/app"
-              aria-label="Launch Brankass workspace"
-              className="w-11 h-11 rounded-xl bg-[#2C3426] text-[#FAF9F5] flex items-center justify-center hover:bg-[#1f261b] transition-colors shrink-0"
-            >
-              <ShieldCheck className="w-5 h-5" />
-            </Link>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={GITHUB_REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="View Brankass source code on GitHub"
+                title="Source code on GitHub"
+                className="w-11 h-11 rounded-xl bg-[#EFF2E9] text-[#151615] flex items-center justify-center hover:bg-[#e4e9dc] transition-colors shrink-0"
+              >
+                <GitHubMark className="w-5 h-5" />
+              </a>
+
+              <Link
+                href="/app"
+                aria-label="Launch Brankass workspace"
+                className="w-11 h-11 rounded-xl bg-[#2C3426] text-[#FAF9F5] flex items-center justify-center hover:bg-[#1f261b] transition-colors shrink-0"
+              >
+                <ShieldCheck className="w-5 h-5" />
+              </Link>
+            </div>
           </motion.header>
 
           {/* Centerpiece Editorial Statement */}
@@ -278,9 +292,21 @@ export default function CoastalHero() {
               ·
             </span>
             <span>QoreChain Diana Testnet</span>
+            <span aria-hidden="true" className="text-[#C3C4C1]">
+              ·
+            </span>
+            <a
+              href="#faq"
+              className="font-medium text-[#151615] hover:text-[#E5714D] underline underline-offset-4 decoration-[#C3C4C1] transition-colors"
+            >
+              FAQ &amp; How it works ↓
+            </a>
           </motion.footer>
         </section>
       </div>
+
+      {/* Scrollable Judge & User FAQ Section */}
+      <JudgeFaqSection />
 
       {/* Clean Slide-Over Menu Drawer */}
       <AnimatePresence>
@@ -336,6 +362,23 @@ export default function CoastalHero() {
                   >
                     03. ML-DSA-87 Emergency Veto
                   </Link>
+                  <a
+                    href="#faq"
+                    onClick={() => setMenuOpen(false)}
+                    className="hover:text-[#FA7F62] transition-colors"
+                  >
+                    04. FAQ &amp; How It Works
+                  </a>
+                  <a
+                    href={GITHUB_REPO_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 text-[#696C64] hover:text-[#151615] transition-colors"
+                  >
+                    <GitHubMark className="w-4 h-4" />
+                    <span>GitHub Repository</span>
+                    <ExternalLink className="w-4 h-4" />
+                  </a>
                   <a
                     href={DIANA_EXPLORER_URL}
                     target="_blank"

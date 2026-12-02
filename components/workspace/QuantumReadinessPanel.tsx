@@ -2,372 +2,401 @@
 
 import { useState } from "react";
 import type { EvmWindow } from "@qorechain/evm";
-import type { Address } from "viem";
+import { formatEther } from "viem";
 import {
   AlertTriangle,
   CheckCircle2,
+  Clock,
   ExternalLink,
-  KeyRound,
-  RefreshCw,
-  RotateCcw,
+  HeartPulse,
+  HelpCircle,
+  ShieldAlert,
   ShieldCheck,
+  Wallet,
 } from "lucide-react";
 import {
+  DEPLOYED_DIANA_CONTRACT_ADDRESS,
   DIANA_CHAIN_ID,
-  formatQorFromUqor,
-  formatQorFromWei,
+  addressExplorerUrl,
   shortenAddress,
-  txExplorerUrl,
 } from "@/lib/qorechain/config";
 import type { AccountPqcStatus } from "@/lib/qorechain/network";
-import { SANDBOX_CONTRACT, SANDBOX_OWNER } from "@/lib/sandbox";
+import { SANDBOX_OWNER } from "@/lib/sandbox";
+
+function formatQorAmount(wei: bigint, decimals = 2): string {
+  const value = Number(formatEther(wei));
+  if (!Number.isFinite(value)) return "0";
+  return value.toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: decimals,
+  });
+}
 
 interface QuantumReadinessPanelProps {
   mode: "sandbox" | "live";
-  walletAddress: Address | null;
+  activeTab: "vaults" | "create" | "veto";
+  totalActiveWei: bigint;
+  activeVaultCount: number;
+  totalVaultCount: number;
+  walletAddress: string | null;
   walletName: string | null;
   chainId: number | null;
   balanceWei: bigint | null;
   pqcStatus: AccountPqcStatus | null;
   evmWindow: EvmWindow | null;
-  contractAddress: string;
-  onContractAddressChange: (addr: string) => void;
   lastHybridTxHash: string | null;
-  isRefreshing: boolean;
-  isOpeningWindow: boolean;
-  isDeployingContract: boolean;
+  isSigningHybrid: boolean;
   qorexNativeDetected: boolean;
-  onRefresh: () => void;
+  onNavigateTab: (tab: "vaults" | "create" | "veto") => void;
   onSwitchNetwork: () => void;
   onHybridCheckIn: () => void;
-  onDeployContract: () => void;
-  onResetSandbox: () => void;
   onConnectWallet: () => void;
+  onScenarioHeartbeat: () => void;
+  onScenarioClaim: () => void;
+  onScenarioVetoDrill: () => void;
 }
 
 export default function QuantumReadinessPanel({
   mode,
+  totalActiveWei,
+  activeVaultCount,
+  totalVaultCount,
   walletAddress,
   walletName,
   chainId,
   balanceWei,
   pqcStatus,
   evmWindow,
-  contractAddress,
-  onContractAddressChange,
   lastHybridTxHash,
-  isRefreshing,
-  isOpeningWindow,
-  isDeployingContract,
+  isSigningHybrid,
   qorexNativeDetected,
-  onRefresh,
   onSwitchNetwork,
   onHybridCheckIn,
-  onDeployContract,
-  onResetSandbox,
   onConnectWallet,
+  onScenarioHeartbeat,
+  onScenarioClaim,
+  onScenarioVetoDrill,
 }: QuantumReadinessPanelProps) {
-  const [editingContract, setEditingContract] = useState(false);
-  const [draftContract, setDraftContract] = useState(contractAddress);
+  const isSandbox = mode === "sandbox";
+  const isWrongChain = !isSandbox && walletAddress !== null && chainId !== null && chainId !== DIANA_CHAIN_ID;
+  const pqcRegistered = isSandbox ? true : Boolean(pqcStatus?.registered);
+  const pqcPopProven = isSandbox ? true : Boolean(pqcStatus?.possessionProven);
+  const evmOpen = isSandbox ? true : Boolean(evmWindow?.live);
+  const [guideToggle, setGuideToggle] = useState<boolean | null>(null);
 
-  const wrongChain = mode === "live" && walletAddress && chainId !== null && chainId !== DIANA_CHAIN_ID;
+  const showWindowGuide = guideToggle !== null ? guideToggle : !isSandbox && !evmOpen;
+
+  const windowFillPct = isSandbox
+    ? 86
+    : evmWindow?.live
+      ? Math.max(12, Math.min(100, Math.round((Number(evmWindow.remainingBlocks) / 3600) * 100)))
+      : 0;
 
   return (
     <section
-      aria-label="Quantum readiness and network status"
-      className="rounded-2xl bg-white border border-[#151615]/10 p-5 sm:p-6"
+      aria-label="Quantum security readiness"
+      className="rounded-2xl bg-white border border-[#151615]/8 shadow-[0_10px_30px_-24px_rgba(21,22,21,0.16)] overflow-hidden"
     >
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[#151615]/8">
-        <div>
-          <h2 className="text-[17px] font-semibold text-[#151615] tracking-tight">
-            {mode === "sandbox"
-              ? "Interactive Sandbox Environment"
-              : "QoreChain Diana Testnet Readiness"}
-          </h2>
-          <p className="mt-1 text-sm text-[#696C64]">
-            {mode === "sandbox"
-              ? "Simulated Diana Testnet state with real client-side FIPS-204 ML-DSA-87 cryptography (@qorechain/pqc). Switch to Live Testnet anytime."
-              : "Live inspection of your Coin-60 account, on-chain ML-DSA-87 key (0x…0a02), and hybrid-signed EVM authorisation window."}
-          </p>
+      {/* Top Bar: Environment + Locked Summary + Immutable Contract */}
+      <div className="px-5 py-3.5 bg-[#FAF9F5]/80 border-b border-[#151615]/6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`w-2 h-2 rounded-full ${
+              isSandbox
+                ? "bg-[#FA7F62]"
+                : isWrongChain
+                  ? "bg-[#D97706]"
+                  : walletAddress
+                    ? "bg-[#16A34A]"
+                    : "bg-[#C3C4C1]"
+            }`}
+          />
+          <span className="text-xs font-semibold text-[#151615]">
+            {isSandbox ? "Interactive Sandbox" : "QoreChain Diana Testnet (9800)"}
+          </span>
+          <span className="hidden sm:inline text-xs text-[#696C64]">
+            {isSandbox
+              ? "· Real client-side FIPS-204 ML-DSA-87"
+              : "· Live EVM precompiles 0x…0a01 & 0x…0a02"}
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {mode === "sandbox" ? (
-            <button
-              type="button"
-              onClick={onResetSandbox}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#EFF2E9] text-[#151615] text-xs font-medium hover:bg-[#e3e8db] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset sandbox</span>
-            </button>
-          ) : (
-            <>
-              {!walletAddress ? (
-                <button
-                  type="button"
-                  onClick={onConnectWallet}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FA7F62] text-[#151615] text-xs font-semibold hover:bg-[#f57456] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                  <span>Connect QoreX</span>
-                </button>
-              ) : (
-                <>
-                  {wrongChain && (
-                    <button
-                      type="button"
-                      onClick={onSwitchNetwork}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FA7F62] text-[#151615] text-xs font-semibold hover:bg-[#f57456] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <span>Switch to Diana (9800)</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={onHybridCheckIn}
-                    disabled={isOpeningWindow || !qorexNativeDetected}
-                    title="Send a 1 uqor hybrid-signed (secp256k1 + ML-DSA-87) self-transfer via QoreX"
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#2C3426] text-[#FAF9F5] text-xs font-medium hover:bg-[#1f261b] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>
-                      {isOpeningWindow
-                        ? "Signing hybrid tx…"
-                        : "Hybrid Check-In (ML-DSA-87)"}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onRefresh}
-                    disabled={isRefreshing}
-                    aria-label="Refresh on-chain status"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#EFF2E9] text-[#151615] text-xs font-medium hover:bg-[#e3e8db] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-                    <span>Refresh</span>
-                  </button>
-                </>
-              )}
-            </>
-          )}
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EFECE4]/80 text-[#151615]">
+            <span className="font-mono font-semibold tabular-nums">
+              {formatQorAmount(totalActiveWei, 2)} QOR
+            </span>
+            <span className="text-[#696C64]">
+              locked · {activeVaultCount}/{totalVaultCount} active
+            </span>
+          </div>
+
+          <a
+            href={addressExplorerUrl(DEPLOYED_DIANA_CONTRACT_ADDRESS)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-mono text-[11px] text-[#696C64] hover:text-[#151615] transition-colors"
+            title={`Immutable BrankassVault contract: ${DEPLOYED_DIANA_CONTRACT_ADDRESS}`}
+          >
+            <span>Contract {shortenAddress(DEPLOYED_DIANA_CONTRACT_ADDRESS, 6, 4)}</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
         </div>
       </div>
 
-      {/* 4-Column Readiness Grid */}
-      <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {/* Column 1: Account Identity */}
-        <div>
-          <div className="text-xs text-[#696C64]">Active account (Coin 60)</div>
-          <div className="mt-1.5 font-mono text-sm font-medium text-[#151615] tabular-nums">
-            {mode === "sandbox"
-              ? shortenAddress(SANDBOX_OWNER, 8, 6)
-              : walletAddress
-                ? shortenAddress(walletAddress, 8, 6)
-                : "Not connected"}
+      {/* 3 Structured Security Status Cells */}
+      <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#151615]/6">
+        {/* Cell 1: Active Account */}
+        <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#696C64]">
+              <Wallet className="w-3.5 h-3.5 text-[#2C3426]" />
+              <span>Account · Coin-60</span>
+            </span>
+            {isWrongChain && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] text-[10px] font-semibold">
+                <AlertTriangle className="w-3 h-3" />
+                Wrong chain
+              </span>
+            )}
           </div>
-          <div className="mt-1 text-xs text-[#696C64] font-mono truncate">
-            {mode === "sandbox"
-              ? "475.00 QOR locked · Sandbox"
-              : walletAddress
-                ? `${balanceWei !== null ? `${formatQorFromWei(balanceWei)} QOR` : "—"} · ${walletName ?? "EVM Wallet"}`
-                : "Use QoreX Ethereum (Coin 60)"}
-          </div>
-        </div>
 
-        {/* Column 2: ML-DSA-87 Key Status (0x...0a02) */}
-        <div>
-          <div className="text-xs text-[#696C64]">ML-DSA-87 key (0x…0a02)</div>
-          {mode === "sandbox" ? (
-            <>
-              <div className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-[#16A34A]">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Registered · PoP Proven</span>
+          {isSandbox ? (
+            <div>
+              <p className="font-mono text-sm font-semibold text-[#151615]">
+                {shortenAddress(SANDBOX_OWNER, 8, 6)}
+              </p>
+              <p className="mt-0.5 text-xs text-[#696C64]">
+                Local demo owner · instant state reset
+              </p>
+            </div>
+          ) : walletAddress ? (
+            <div className="space-y-1.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="font-mono text-sm font-semibold text-[#151615]">
+                  {shortenAddress(walletAddress, 8, 6)}
+                </p>
+                {balanceWei !== null && (
+                  <span className="font-mono text-xs font-medium text-[#2C3426] tabular-nums">
+                    {formatQorAmount(balanceWei, 3)} QOR
+                  </span>
+                )}
               </div>
-              <div className="mt-1 text-xs text-[#696C64]">
-                Algorithm 1 (FIPS-204 Dilithium-5)
-              </div>
-            </>
-          ) : !walletAddress ? (
-            <div className="mt-1.5 text-sm text-[#696C64]">Awaiting wallet</div>
-          ) : pqcStatus?.registered ? (
-            <>
-              <div className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-[#16A34A]">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>
-                  Registered · {pqcStatus.possessionProven ? "PoP Proven" : "No PoP"}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-[#696C64]">
+                  {walletName ?? "QoreX Wallet"}
                 </span>
+                {isWrongChain && (
+                  <button
+                    type="button"
+                    onClick={onSwitchNetwork}
+                    className="text-xs font-semibold text-[#E5714D] hover:underline cursor-pointer"
+                  >
+                    Switch to 9800
+                  </button>
+                )}
               </div>
-              <div className="mt-1 text-xs text-[#696C64] font-mono truncate">
-                {shortenAddress(pqcStatus.qorAddress, 10, 6)} · via {pqcStatus.source}
-              </div>
-            </>
+            </div>
           ) : (
-            <>
-              <div className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-[#D97706]">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>Key not registered</span>
-              </div>
-              <div className="mt-1 text-xs text-[#696C64]">
-                Register ML-DSA-87 in QoreX first
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Column 3: EVM Authorisation Window */}
-        <div>
-          <div className="text-xs text-[#696C64]">EVM auth window (Hybrid)</div>
-          {mode === "sandbox" ? (
-            <>
-              <div className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-[#16A34A]">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Open (Simulated)</span>
-              </div>
-              <div className="mt-1 text-xs text-[#696C64] font-mono tabular-nums">
-                3,600 blks · 25 txs · 50 QOR cap
-              </div>
-            </>
-          ) : !walletAddress ? (
-            <div className="mt-1.5 text-sm text-[#696C64]">Awaiting wallet</div>
-          ) : evmWindow?.live ? (
-            <>
-              <div className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-[#16A34A]">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Live window active</span>
-              </div>
-              <div className="mt-1 text-xs text-[#696C64] font-mono tabular-nums">
-                {evmWindow.remainingBlocks.toString()} blks · {evmWindow.remainingTxs.toString()} txs ·{" "}
-                {formatQorFromUqor(evmWindow.remainingValue)} QOR
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-[#D97706]">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>Window closed</span>
-              </div>
-              <div className="mt-1 text-xs text-[#696C64]">
-                Open inside QoreX extension → Any contract (e.g. 3600 blks, 30 txs, 5 QOR), then Refresh
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Column 4: Contract Target */}
-        <div>
-          <div className="flex items-center justify-between text-xs text-[#696C64]">
-            <span>BrankassVault contract</span>
-            {mode === "live" && (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-[#696C64]">Connect QoreX to create live vaults.</p>
               <button
                 type="button"
-                onClick={() => {
-                  setDraftContract(contractAddress);
-                  setEditingContract((v) => !v);
-                }}
-                className="underline underline-offset-2 hover:text-[#151615] cursor-pointer"
+                onClick={onConnectWallet}
+                className="px-3 py-1.5 rounded-full bg-[#151615] text-[#FAF9F5] text-xs font-semibold hover:bg-[#2C3426] transition-colors cursor-pointer whitespace-nowrap"
               >
-                {editingContract ? "Cancel" : "Set address"}
+                Connect
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Cell 2: ML-DSA-87 Key (0x...0a02) */}
+        <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#696C64]">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#2C3426]" />
+              <span>ML-DSA-87 · 0x…0a02</span>
+            </span>
+            <span className="font-mono text-[10px] text-[#696C64]">FIPS-204</span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            {pqcPopProven ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EFF2E9] text-[#15803D] text-xs font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Registered · PoP Proven
+              </span>
+            ) : pqcRegistered ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#B45309] text-xs font-semibold">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Registered · PoP Pending
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EFECE4] text-[#696C64] text-xs font-medium">
+                {walletAddress ? "Not registered on-chain" : "Awaiting wallet"}
+              </span>
+            )}
+
+            {(isSandbox || (walletAddress && qorexNativeDetected)) && (
+              <button
+                type="button"
+                onClick={onHybridCheckIn}
+                disabled={isSigningHybrid}
+                className="text-[11px] font-semibold text-[#2C3426] hover:text-[#E5714D] underline underline-offset-2 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                {isSigningHybrid ? "Signing…" : "Verify hybrid sig"}
               </button>
             )}
           </div>
 
-          {mode === "live" && editingContract ? (
-            <div className="mt-1.5 flex items-center gap-1.5">
-              <input
-                type="text"
-                value={draftContract}
-                onChange={(e) => setDraftContract(e.target.value)}
-                placeholder="0x…"
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[#151615]/15 bg-[#FAF9F5] font-mono text-xs text-[#151615]"
+          <p className="text-[11px] text-[#696C64] truncate">
+            {lastHybridTxHash
+              ? `Latest proof: ${shortenAddress(lastHybridTxHash, 10, 6)}`
+              : "Algorithm 1 (Dilithium-5) · verified on createVault()"}
+          </p>
+        </div>
+
+        {/* Cell 3: EVM Auth Window */}
+        <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#696C64]">
+              <Clock className="w-3.5 h-3.5 text-[#2C3426]" />
+              <span>EVM Auth Window</span>
+            </span>
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                evmOpen
+                  ? "bg-[#EFF2E9] text-[#15803D]"
+                  : "bg-[#EFECE4] text-[#696C64]"
+              }`}
+            >
+              {isSandbox ? "Open (Simulated)" : evmOpen ? "Open" : "Closed"}
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="h-1.5 w-full rounded-full bg-[#EFECE4] overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  evmOpen ? "bg-[#2C3426]" : "bg-[#C3C4C1]"
+                }`}
+                style={{ width: `${windowFillPct}%` }}
               />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono text-[11px] text-[#696C64] tabular-nums truncate">
+                {isSandbox
+                  ? "3,600 blks · 25 txs · 50 QOR cap"
+                  : evmWindow?.live
+                    ? `${evmWindow.remainingBlocks.toString()} blks · ${evmWindow.remainingTxs.toString()} txs left`
+                    : "Required before live transactions"}
+              </p>
               <button
                 type="button"
-                onClick={() => {
-                  onContractAddressChange(draftContract.trim());
-                  setEditingContract(false);
-                }}
-                className="px-2.5 py-1.5 rounded-lg bg-[#2C3426] text-[#FAF9F5] text-xs font-medium cursor-pointer shrink-0"
+                onClick={() => setGuideToggle(!showWindowGuide)}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2C3426] hover:text-[#E5714D] cursor-pointer whitespace-nowrap shrink-0"
               >
-                Save
+                <HelpCircle className="w-3 h-3" />
+                <span>{showWindowGuide ? "Hide guide" : "How to open"}</span>
               </button>
             </div>
-          ) : (
-            <>
-              <div className="mt-1.5 font-mono text-sm font-medium text-[#151615] truncate">
-                {mode === "sandbox"
-                  ? shortenAddress(SANDBOX_CONTRACT, 8, 6)
-                  : contractAddress
-                    ? shortenAddress(contractAddress, 8, 6)
-                    : "Not deployed yet"}
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#696C64]">
-                {mode === "sandbox" ? (
-                  <span>Local sandbox verifier</span>
-                ) : contractAddress ? (
-                  <>
-                    <span>Diana Testnet (9800)</span>
-                    {walletAddress && (
-                      <button
-                        type="button"
-                        onClick={onDeployContract}
-                        disabled={isDeployingContract}
-                        className="underline underline-offset-2 hover:text-[#151615] disabled:opacity-50 cursor-pointer"
-                      >
-                        {isDeployingContract ? "Deploying…" : "Deploy new"}
-                      </button>
-                    )}
-                  </>
-                ) : walletAddress ? (
-                  <button
-                    type="button"
-                    onClick={onDeployContract}
-                    disabled={isDeployingContract || !evmWindow?.live}
-                    title={
-                      evmWindow?.live
-                        ? "Deploy BrankassVault directly via QoreX"
-                        : "Open an EVM authorisation window first"
-                    }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FA7F62] text-[#151615] text-[11px] font-semibold hover:bg-[#f57456] disabled:opacity-50 transition-colors cursor-pointer"
-                  >
-                    <span>
-                      {isDeployingContract
-                        ? "Deploying contract…"
-                        : "Deploy Vault Contract"}
-                    </span>
-                  </button>
-                ) : (
-                  <span>Connect QoreX to deploy or set 0x…</span>
-                )}
-              </div>
-            </>
-          )}
+          </div>
         </div>
       </div>
 
-      {/* Latest Hybrid-Signed Transaction Proof Strip (if present) */}
-      {lastHybridTxHash && (
-        <div className="mt-5 pt-4 border-t border-[#151615]/8 flex flex-wrap items-center justify-between gap-2 text-xs text-[#696C64]">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-[#151615]">Latest hybrid-signed proof</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono text-[#151615]">
-              {shortenAddress(lastHybridTxHash, 12, 10)}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>secp256k1 + ML-DSA-87</span>
+      {/* Expandable QoreX EVM Access Window Guide (auto-opens when Closed in Live Diana) */}
+      {showWindowGuide && (
+        <div className="px-5 py-4 bg-[#FAF9F5] border-t border-[#151615]/8 space-y-3">
+          <div>
+            <p className="text-xs font-semibold text-[#151615]">
+              Why QoreX requires an EVM access window
+            </p>
+            <p className="mt-0.5 text-xs text-[#696C64] max-w-3xl">
+              Ordinary EVM transactions move QOR without an ML-DSA-87 signature, so QoreChain keeps
+              EVM access closed by default. Open a short, capped window in QoreX before creating or
+              updating live vaults, and close it when done.
+            </p>
           </div>
-          {mode === "live" && (
-            <a
-              href={txExplorerUrl(lastHybridTxHash)}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-[#151615] hover:text-[#FA7F62] transition-colors whitespace-nowrap"
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+            <div className="rounded-xl bg-white border border-[#151615]/8 p-3">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#E5714D]">
+                Step 1 · Open QoreX
+              </span>
+              <p className="mt-1 font-medium text-[#151615]">Go to EVM access window</p>
+              <p className="mt-0.5 text-[11px] text-[#696C64]">
+                Open the QoreX extension on your Coin-60 Diana account and open{" "}
+                <span className="font-medium text-[#151615]">EVM access window</span>.
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-white border border-[#151615]/8 p-3">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#E5714D]">
+                Step 2 · What the window admits
+              </span>
+              <p className="mt-1 font-medium text-[#151615]">Select Any contract</p>
+              <p className="mt-0.5 text-[11px] text-[#696C64]">
+                Switch from <span className="font-medium text-[#151615]">QOR transfers only</span>{" "}
+                to <span className="font-medium text-[#151615]">Any contract</span> so smart
+                contract calls (<span className="font-mono">createVault</span>,{" "}
+                <span className="font-mono">heartbeat</span>, <span className="font-mono">claim</span>)
+                are admitted.
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-white border border-[#151615]/8 p-3">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#E5714D]">
+                Step 3 · Set limits &amp; confirm
+              </span>
+              <p className="mt-1 font-medium text-[#151615]">
+                Blocks: <span className="font-mono">300</span> · Txs:{" "}
+                <span className="font-mono">5</span> · Cap:{" "}
+                <span className="font-mono">5 QOR</span>
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#696C64]">
+                Fill <span className="font-medium text-[#151615]">How long</span>,{" "}
+                <span className="font-medium text-[#151615]">How many transactions</span>, and{" "}
+                <span className="font-medium text-[#151615]">Spending cap</span>, approve in QoreX,
+                then click <span className="font-medium text-[#151615]">Refresh</span>.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sandbox-Only 1-Click Quick Actions Strip (hidden in Live Diana) */}
+      {isSandbox && (
+        <div className="px-5 py-2.5 bg-[#F8E6DD]/40 border-t border-[#FA7F62]/15 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold text-[#2C3426]">
+            Quick sandbox scenarios:
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onScenarioHeartbeat}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#151615]/10 text-[11px] font-medium text-[#151615] hover:border-[#FA7F62] transition-colors cursor-pointer"
             >
-              <span>Inspect on Explorer</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          )}
+              <HeartPulse className="w-3 h-3 text-[#16A34A]" />
+              <span>Heartbeat Check-In</span>
+            </button>
+            <button
+              type="button"
+              onClick={onScenarioClaim}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#151615]/10 text-[11px] font-medium text-[#151615] hover:border-[#FA7F62] transition-colors cursor-pointer"
+            >
+              <CheckCircle2 className="w-3 h-3 text-[#2C3426]" />
+              <span>Beneficiary Claim</span>
+            </button>
+            <button
+              type="button"
+              onClick={onScenarioVetoDrill}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#151615]/10 text-[11px] font-medium text-[#151615] hover:border-[#FA7F62] transition-colors cursor-pointer"
+            >
+              <ShieldAlert className="w-3 h-3 text-[#E5714D]" />
+              <span>Q-Day Veto Drill</span>
+            </button>
+          </div>
         </div>
       )}
     </section>

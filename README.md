@@ -157,7 +157,7 @@ Open `http://localhost:3000`:
 - `/` — Editorial landing page introducing Brankass and QoreChain's quantum vault primitives.
 - `/app` — Interactive Brankass Vault workspace supporting **Interactive Sandbox** and **Live Diana Testnet (`9800`)**, pre-configured to the live deployed contract (`0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2`).
 
-To deploy your own fresh instance of `BrankassVault`, either open an EVM Authorisation Window (**Any contract**) inside QoreX and click **Deploy Vault Contract** in `/app?mode=live`, or configure `.env` from `.env.example` and run `npm run deploy`.
+To deploy your own fresh instance of `BrankassVault`, configure `.env` from `.env.example` and run `npm run deploy`.
 
 ### 3. Official `create-qorechain-dapp` Reference Scaffold
 
@@ -179,7 +179,7 @@ lives in [`apps/scaffold`](apps/scaffold) (`cd apps/scaffold && npm install && n
 | `contracts/interfaces/IQorePQC.sol` | Typed Solidity interface for QoreChain precompiles `0x...0a01` & `0x...0a02` (v3.2.4 4-tuple) | `pqcVerify`, `pqcKeyStatus` |
 | `lib/qorechain/pqc.ts` | Browser FIPS-204 ML-DSA-87 keygen, deterministic signing, verification & SHAKE-256 note hashing | `generateVetoKeyFile`, `buildVetoMessageHex` |
 | `lib/qorechain/network.ts` | EIP-6963 QoreX discovery, `0x...0a02`/REST PQC inspection, EVM window polling & hybrid `MsgSend` check-in | `fetchAccountPqcStatus`, `sendHybridCheckInViaQorex` |
-| `components/workspace/` | Dual-mode vault workspace (`/app`), public relayer veto lookup, and 1-click QoreX contract deployer | `BrankassWorkspace.tsx`, `EmergencyVetoPanel.tsx` |
+| `components/workspace/` | Dual-mode Bento vault workspace (`/app`), live blueprint preview, public relayer veto lookup, and 153-byte payload inspector | `BrankassWorkspace.tsx`, `EmergencyVetoPanel.tsx` |
 | `scripts/verify.sh` | Zero-install 14-claim live verifier against Diana REST/EVM & `brankass.vercel.app` | `bash scripts/verify.sh` |
 | `scripts/check-hygiene.mjs` | Secret, placeholder, stale-claim, and README link/anchor guard enforced in CI | `npm run check:hygiene` |
 | `tests/brankass.test.ts` | Automated unit & edge-case test suite (`11/11` passing in ~1.3s) | `npm test` |
