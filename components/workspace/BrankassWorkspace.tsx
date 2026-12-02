@@ -4,21 +4,21 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { EvmWindow } from "@qorechain/evm";
-import { type Address, type EIP1193Provider, type Hex, isAddress } from "viem";
+import { type Address, type EIP1193Provider, type Hex } from "viem";
 import {
   AlertCircle,
   CheckCircle2,
   ExternalLink,
-  Wallet,
+  RefreshCw,
+  RotateCcw,
   X,
 } from "lucide-react";
+import PillNavbar from "@/components/ui/PillNavbar";
+import { brankassVaultAbi } from "@/contracts/BrankassVault.artifact";
 import {
-  brankassVaultAbi,
-  brankassVaultBytecode,
-} from "@/contracts/BrankassVault.artifact";
-import {
-  DEFAULT_CONTRACT_ADDRESS,
+  DEPLOYED_DIANA_CONTRACT_ADDRESS,
   DIANA_CHAIN_ID,
+  DIANA_EXPLORER_URL,
   shortenAddress,
   txExplorerUrl,
 } from "@/lib/qorechain/config";
@@ -42,6 +42,7 @@ import {
   type VaultRecord,
   type VaultStatusName,
   createInitialSandboxState,
+  getVaultDeadline,
   loadSandboxState,
   randomSandboxTxHash,
   saveSandboxState,
@@ -62,8 +63,8 @@ const STATUS_NAMES: readonly VaultStatusName[] = [
   "CANCELLED",
   "VETOED",
 ];
-
-const CONTRACT_STORAGE_KEY = "brankass_diana_contract_v1";
+const ZERO_BYTES32 =
+  "0x0000000000000000000000000000000000000000000000000000000000000000";
 
 interface BannerMessage {
   kind: "success" | "error" | "info";
@@ -88,8 +89,10 @@ export default function BrankassWorkspace() {
   // Sandbox state
   const [sandbox, setSandbox] = useState<SandboxState>(() => createInitialSandboxState());
   const [vetoTargetId, setVetoTargetId] = useState<bigint | null>(null);
+  const [vetoAutoLoadSignal, setVetoAutoLoadSignal] = useState<number>(0);
 
-  // Live QoreChain Diana Testnet state
+  // Live QoreChain Diana Testnet state (locked to canonical deployed contract)
+  const contractAddress = DEPLOYED_DIANA_CONTRACT_ADDRESS;
   const [providers, setProviders] = useState<DiscoveredProvider[]>([]);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [activeProvider, setActiveProvider] = useState<EIP1193Provider | null>(null);
@@ -100,31 +103,24 @@ export default function BrankassWorkspace() {
   const [pqcStatus, setPqcStatus] = useState<AccountPqcStatus | null>(null);
   const [evmWindow, setEvmWindow] = useState<EvmWindow | null>(null);
   const [qorexNativeDetected, setQorexNativeDetected] = useState(false);
-  const [contractAddress, setContractAddress] = useState<string>(DEFAULT_CONTRACT_ADDRESS);
   const [liveVaults, setLiveVaults] = useState<VaultRecord[]>([]);
   const [liveVetoVaults, setLiveVetoVaults] = useState<VaultRecord[]>([]);
   const [lastLiveHybridTx, setLastLiveHybridTx] = useState<string | null>(null);
 
-  // Async flags & banner
+  // Async flags & notification banner
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isOpeningWindow, setIsOpeningWindow] = useState(false);
-  const [isDeployingContract, setIsDeployingContract] = useState(false);
+  const [isSigningHybrid, setIsSigningHybrid] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [busyVaultId, setBusyVaultId] = useState<bigint | null>(null);
   const [isLoadingVaults, setIsLoadingVaults] = useState(false);
   const [banner, setBanner] = useState<BannerMessage | null>(null);
 
-  // Hydrate persisted sandbox state, stored contract address, and EIP-6963 wallets
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
       if (!active) return;
       setSandbox(loadSandboxState());
       setQorexNativeDetected(isQorexNativeAvailable());
-      if (!DEFAULT_CONTRACT_ADDRESS && typeof window !== "undefined") {
-        const saved = window.localStorage.getItem(CONTRACT_STORAGE_KEY);
-        if (saved && isAddress(saved)) setContractAddress(saved);
-      }
     });
     discoverEip6963Providers()
       .then((found) => {
@@ -178,55 +174,46 @@ export default function BrankassWorkspace() {
     [],
   );
 
-  const refreshPublicVetoVaults = useCallback(
-    async (cAddr: string) => {
-      if (!cAddr || !isAddress(cAddr)) {
+  const refreshPublicVetoVaults = useCallback(async () => {
+    try {
+      const publicClient = createDianaPublicClient();
+      const total = await publicClient.readContract({
+        address: contractAddress,
+        abi: brankassVaultAbi,
+        functionName: "vaultCount",
+      });
+      if (total <= BigInt(0)) {
         setLiveVetoVaults([]);
         return;
       }
-      try {
-        const publicClient = createDianaPublicClient();
-        const total = await publicClient.readContract({
-          address: cAddr as Address,
-          abi: brankassVaultAbi,
-          functionName: "vaultCount",
-        });
-        if (total <= BigInt(0)) {
-          setLiveVetoVaults([]);
-          return;
-        }
-        const maxScan = BigInt(25);
-        const start = total > maxScan ? total - maxScan + BigInt(1) : BigInt(1);
-        const ids: bigint[] = [];
-        for (let i = total; i >= start; i -= BigInt(1)) {
-          ids.push(i);
-        }
-        const fetched = await Promise.all(
-          ids.map((id) =>
-            publicClient.readContract({
-              address: cAddr as Address,
-              abi: brankassVaultAbi,
-              functionName: "getVault",
-              args: [id],
-            }),
-          ),
-        );
-        setLiveVetoVaults(fetched.filter((v) => v.id > BigInt(0)).map(mapOnChainVault));
-      } catch {
-        setLiveVetoVaults([]);
+      const maxScan = BigInt(25);
+      const start = total > maxScan ? total - maxScan + BigInt(1) : BigInt(1);
+      const ids: bigint[] = [];
+      for (let i = total; i >= start; i -= BigInt(1)) {
+        ids.push(i);
       }
-    },
-    [mapOnChainVault],
-  );
+      const fetched = await Promise.all(
+        ids.map((id) =>
+          publicClient.readContract({
+            address: contractAddress,
+            abi: brankassVaultAbi,
+            functionName: "getVault",
+            args: [id],
+          }),
+        ),
+      );
+      setLiveVetoVaults(fetched.filter((v) => v.id > BigInt(0)).map(mapOnChainVault));
+    } catch {
+      setLiveVetoVaults([]);
+    }
+  }, [contractAddress, mapOnChainVault]);
 
   const handleLookupLiveVault = useCallback(
     async (vaultId: bigint): Promise<VaultRecord | null> => {
-      if (!contractAddress || !isAddress(contractAddress) || vaultId <= BigInt(0)) {
-        return null;
-      }
+      if (vaultId <= BigInt(0)) return null;
       const publicClient = createDianaPublicClient();
       const raw = await publicClient.readContract({
-        address: contractAddress as Address,
+        address: contractAddress,
         abi: brankassVaultAbi,
         functionName: "getVault",
         args: [vaultId],
@@ -243,7 +230,7 @@ export default function BrankassWorkspace() {
   );
 
   const refreshLiveState = useCallback(
-    async (addr: Address, cAddr: string) => {
+    async (addr: Address) => {
       setIsRefreshing(true);
       try {
         const publicClient = createDianaPublicClient();
@@ -251,61 +238,57 @@ export default function BrankassWorkspace() {
           publicClient.getBalance({ address: addr }).catch(() => null),
           fetchAccountPqcStatus(addr),
           fetchLiveEvmWindow(addr),
-          refreshPublicVetoVaults(cAddr),
+          refreshPublicVetoVaults(),
         ]);
         setBalanceWei(bal);
         setPqcStatus(pqc);
         setEvmWindow(win);
 
-        if (cAddr && isAddress(cAddr)) {
-          setIsLoadingVaults(true);
-          try {
-            const [ownedIds, beneficiaryIds] = await Promise.all([
+        setIsLoadingVaults(true);
+        try {
+          const [ownedIds, beneficiaryIds] = await Promise.all([
+            publicClient.readContract({
+              address: contractAddress,
+              abi: brankassVaultAbi,
+              functionName: "getOwnerVaults",
+              args: [addr],
+            }),
+            publicClient.readContract({
+              address: contractAddress,
+              abi: brankassVaultAbi,
+              functionName: "getBeneficiaryVaults",
+              args: [addr],
+            }),
+          ]);
+
+          const uniqueIds = Array.from(
+            new Set([...ownedIds, ...beneficiaryIds].map((id) => id.toString())),
+          )
+            .map((s) => BigInt(s))
+            .sort((a, b) => Number(b - a));
+
+          const fetched = await Promise.all(
+            uniqueIds.map((id) =>
               publicClient.readContract({
-                address: cAddr as Address,
+                address: contractAddress,
                 abi: brankassVaultAbi,
-                functionName: "getOwnerVaults",
-                args: [addr],
+                functionName: "getVault",
+                args: [id],
               }),
-              publicClient.readContract({
-                address: cAddr as Address,
-                abi: brankassVaultAbi,
-                functionName: "getBeneficiaryVaults",
-                args: [addr],
-              }),
-            ]);
+            ),
+          );
 
-            const uniqueIds = Array.from(
-              new Set([...ownedIds, ...beneficiaryIds].map((id) => id.toString())),
-            )
-              .map((s) => BigInt(s))
-              .sort((a, b) => Number(b - a));
-
-            const fetched = await Promise.all(
-              uniqueIds.map((id) =>
-                publicClient.readContract({
-                  address: cAddr as Address,
-                  abi: brankassVaultAbi,
-                  functionName: "getVault",
-                  args: [id],
-                }),
-              ),
-            );
-
-            setLiveVaults(fetched.map(mapOnChainVault));
-          } catch {
-            setLiveVaults([]);
-          } finally {
-            setIsLoadingVaults(false);
-          }
-        } else {
+          setLiveVaults(fetched.map(mapOnChainVault));
+        } catch {
           setLiveVaults([]);
+        } finally {
+          setIsLoadingVaults(false);
         }
       } finally {
         setIsRefreshing(false);
       }
     },
-    [mapOnChainVault, refreshPublicVetoVaults],
+    [contractAddress, mapOnChainVault, refreshPublicVetoVaults],
   );
 
   useEffect(() => {
@@ -314,15 +297,15 @@ export default function BrankassWorkspace() {
     Promise.resolve().then(() => {
       if (cancelled) return;
       if (walletAddress) {
-        void refreshLiveState(walletAddress, contractAddress);
+        void refreshLiveState(walletAddress);
       } else {
-        void refreshPublicVetoVaults(contractAddress);
+        void refreshPublicVetoVaults();
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [mode, walletAddress, contractAddress, refreshLiveState, refreshPublicVetoVaults]);
+  }, [mode, walletAddress, refreshLiveState, refreshPublicVetoVaults]);
 
   async function handleConnectProvider(item: DiscoveredProvider) {
     setBanner(null);
@@ -375,7 +358,7 @@ export default function BrankassWorkspace() {
       await ensureDianaNetwork(activeProvider);
       setChainId(DIANA_CHAIN_ID);
       if (walletAddress) {
-        await refreshLiveState(walletAddress, contractAddress);
+        await refreshLiveState(walletAddress);
       }
       setBanner({ kind: "success", text: "Switched wallet to QoreChain Diana Testnet (9800)." });
     } catch (err) {
@@ -386,7 +369,7 @@ export default function BrankassWorkspace() {
   async function handleHybridCheckIn() {
     if (!walletAddress) return;
     setBanner(null);
-    setIsOpeningWindow(true);
+    setIsSigningHybrid(true);
     try {
       const res = await sendHybridCheckInViaQorex({
         evmAddress: walletAddress,
@@ -398,65 +381,15 @@ export default function BrankassWorkspace() {
         txHash: res.txHash,
       });
       window.setTimeout(() => {
-        refreshLiveState(walletAddress, contractAddress);
+        void refreshLiveState(walletAddress);
       }, 3000);
     } catch (err) {
       setBanner({ kind: "error", text: explainQoreChainError(err) });
     } finally {
-      setIsOpeningWindow(false);
+      setIsSigningHybrid(false);
     }
   }
 
-  async function handleDeployContract() {
-    if (!activeProvider || !walletAddress) {
-      setBanner({ kind: "error", text: "Connect QoreX (Coin-60 account) first." });
-      return;
-    }
-    setBanner(null);
-    setIsDeployingContract(true);
-    try {
-      const walletClient = createDianaWalletClient(activeProvider, walletAddress);
-      const publicClient = createDianaPublicClient();
-      const txHash = await walletClient.deployContract({
-        abi: brankassVaultAbi,
-        bytecode: brankassVaultBytecode,
-        args: [],
-      });
-      setBanner({
-        kind: "info",
-        text: "BrankassVault deployment submitted. Waiting for Diana Testnet confirmation…",
-        txHash,
-      });
-      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
-      if (!receipt.contractAddress) {
-        throw new Error("Deployment receipt did not include a contract address.");
-      }
-      handleContractAddressChange(receipt.contractAddress);
-      await refreshLiveState(walletAddress, receipt.contractAddress);
-      setBanner({
-        kind: "success",
-        text: `BrankassVault deployed at ${receipt.contractAddress} (block #${receipt.blockNumber.toString()}).`,
-        txHash,
-      });
-    } catch (err) {
-      setBanner({ kind: "error", text: explainQoreChainError(err) });
-    } finally {
-      setIsDeployingContract(false);
-    }
-  }
-
-  function handleContractAddressChange(addr: string) {
-    setContractAddress(addr);
-    if (typeof window !== "undefined") {
-      if (addr && isAddress(addr)) {
-        window.localStorage.setItem(CONTRACT_STORAGE_KEY, addr);
-      } else {
-        window.localStorage.removeItem(CONTRACT_STORAGE_KEY);
-      }
-    }
-  }
-
-  // ---- CREATE VAULT ----
   async function handleCreateVault(payload: CreateVaultPayload) {
     setBanner(null);
     setIsSubmitting(true);
@@ -491,22 +424,14 @@ export default function BrankassWorkspace() {
         });
         setBanner({
           kind: "success",
-          text: `Vault #${nextId.toString()} created in Sandbox (${payload.mode === "DEADMAN" ? "Dead Man's Switch" : "Time-Lock"}).`,
+          text: `Vault #${nextId.toString()} created (${payload.mode === "DEADMAN" ? "Dead Man's Switch" : "Time-Lock"}).`,
         });
         setTab("vaults");
         return;
       }
 
-      // Live Diana Testnet write
       if (!activeProvider || !walletAddress) {
         setBanner({ kind: "error", text: "Connect QoreX (Coin-60 account) first." });
-        return;
-      }
-      if (!contractAddress || !isAddress(contractAddress)) {
-        setBanner({
-          kind: "error",
-          text: "Set your deployed BrankassVault contract address in the readiness panel first.",
-        });
         return;
       }
 
@@ -515,7 +440,7 @@ export default function BrankassWorkspace() {
       const modeEnum = payload.mode === "TIMELOCK" ? 0 : 1;
 
       const txHash = await walletClient.writeContract({
-        address: contractAddress as Address,
+        address: contractAddress,
         abi: brankassVaultAbi,
         functionName: "createVault",
         args: [
@@ -530,7 +455,7 @@ export default function BrankassWorkspace() {
       });
 
       await publicClient.waitForTransactionReceipt({ hash: txHash });
-      await refreshLiveState(walletAddress, contractAddress);
+      await refreshLiveState(walletAddress);
       setBanner({
         kind: "success",
         text: "Vault deployed on QoreChain Diana Testnet and verified on-chain via 0x…0a02.",
@@ -544,7 +469,6 @@ export default function BrankassWorkspace() {
     }
   }
 
-  // ---- HEARTBEAT ----
   async function handleHeartbeat(vaultId: bigint) {
     setBanner(null);
     setBusyVaultId(vaultId);
@@ -564,17 +488,17 @@ export default function BrankassWorkspace() {
         return;
       }
 
-      if (!activeProvider || !walletAddress || !isAddress(contractAddress)) return;
+      if (!activeProvider || !walletAddress) return;
       const walletClient = createDianaWalletClient(activeProvider, walletAddress);
       const publicClient = createDianaPublicClient();
       const txHash = await walletClient.writeContract({
-        address: contractAddress as Address,
+        address: contractAddress,
         abi: brankassVaultAbi,
         functionName: "heartbeat",
         args: [vaultId],
       });
       await publicClient.waitForTransactionReceipt({ hash: txHash });
-      await refreshLiveState(walletAddress, contractAddress);
+      await refreshLiveState(walletAddress);
       setBanner({
         kind: "success",
         text: `On-chain heartbeat confirmed for Vault #${vaultId.toString()}.`,
@@ -587,7 +511,6 @@ export default function BrankassWorkspace() {
     }
   }
 
-  // ---- CLAIM ----
   async function handleClaim(vaultId: bigint) {
     setBanner(null);
     setBusyVaultId(vaultId);
@@ -601,22 +524,22 @@ export default function BrankassWorkspace() {
         });
         setBanner({
           kind: "success",
-          text: `Vault #${vaultId.toString()} funds claimed by beneficiary in Sandbox.`,
+          text: `Vault #${vaultId.toString()} claimed by beneficiary in Sandbox.`,
         });
         return;
       }
 
-      if (!activeProvider || !walletAddress || !isAddress(contractAddress)) return;
+      if (!activeProvider || !walletAddress) return;
       const walletClient = createDianaWalletClient(activeProvider, walletAddress);
       const publicClient = createDianaPublicClient();
       const txHash = await walletClient.writeContract({
-        address: contractAddress as Address,
+        address: contractAddress,
         abi: brankassVaultAbi,
         functionName: "claim",
         args: [vaultId],
       });
       await publicClient.waitForTransactionReceipt({ hash: txHash });
-      await refreshLiveState(walletAddress, contractAddress);
+      await refreshLiveState(walletAddress);
       setBanner({
         kind: "success",
         text: `Vault #${vaultId.toString()} claimed on QoreChain Diana Testnet.`,
@@ -629,7 +552,6 @@ export default function BrankassWorkspace() {
     }
   }
 
-  // ---- CANCEL ----
   async function handleCancel(vaultId: bigint) {
     setBanner(null);
     setBusyVaultId(vaultId);
@@ -648,17 +570,17 @@ export default function BrankassWorkspace() {
         return;
       }
 
-      if (!activeProvider || !walletAddress || !isAddress(contractAddress)) return;
+      if (!activeProvider || !walletAddress) return;
       const walletClient = createDianaWalletClient(activeProvider, walletAddress);
       const publicClient = createDianaPublicClient();
       const txHash = await walletClient.writeContract({
-        address: contractAddress as Address,
+        address: contractAddress,
         abi: brankassVaultAbi,
         functionName: "ownerCancel",
         args: [vaultId],
       });
       await publicClient.waitForTransactionReceipt({ hash: txHash });
-      await refreshLiveState(walletAddress, contractAddress);
+      await refreshLiveState(walletAddress);
       setBanner({
         kind: "success",
         text: `Vault #${vaultId.toString()} cancelled and refunded on Diana Testnet.`,
@@ -671,7 +593,6 @@ export default function BrankassWorkspace() {
     }
   }
 
-  // ---- SANDBOX DEMO FAST-FORWARD ----
   function handleFastForwardSandbox(vaultId: bigint) {
     const past = Math.floor(Date.now() / 1000) - 5;
     persistSandbox({
@@ -684,11 +605,10 @@ export default function BrankassWorkspace() {
     });
     setBanner({
       kind: "info",
-      text: `Demo timer expired for Vault #${vaultId.toString()}. Beneficiary can now claim.`,
+      text: `Timer expired for Vault #${vaultId.toString()}. Beneficiary can now claim.`,
     });
   }
 
-  // ---- QUANTUM EMERGENCY VETO (ML-DSA-87 -> 0x...0a01) ----
   async function handleExecuteVeto(
     payload: VetoExecutionPayload,
   ): Promise<{ txHash: Hex } | null> {
@@ -737,15 +657,11 @@ export default function BrankassWorkspace() {
         setBanner({ kind: "error", text: "Connect QoreX to broadcast the on-chain veto." });
         return null;
       }
-      if (!contractAddress || !isAddress(contractAddress)) {
-        setBanner({ kind: "error", text: "Set your deployed contract address first." });
-        return null;
-      }
 
       const walletClient = createDianaWalletClient(activeProvider, walletAddress);
       const publicClient = createDianaPublicClient();
       const txHash = await walletClient.writeContract({
-        address: contractAddress as Address,
+        address: contractAddress,
         abi: brankassVaultAbi,
         functionName: "quantumEmergencyVeto",
         args: [
@@ -756,10 +672,10 @@ export default function BrankassWorkspace() {
         ],
       });
       await publicClient.waitForTransactionReceipt({ hash: txHash });
-      await refreshLiveState(walletAddress, contractAddress);
+      await refreshLiveState(walletAddress);
       setBanner({
         kind: "success",
-        text: `On-chain ML-DSA-87 Emergency Veto verified by precompile 0x…0a01! Funds rescued.`,
+        text: "On-chain ML-DSA-87 Emergency Veto verified by precompile 0x…0a01! Funds rescued.",
         txHash,
       });
       return { txHash };
@@ -774,165 +690,208 @@ export default function BrankassWorkspace() {
   function handleResetSandbox() {
     const fresh = createInitialSandboxState();
     persistSandbox(fresh);
-    setBanner({ kind: "info", text: "Sandbox reset to initial demonstration vaults." });
+    setBanner({ kind: "info", text: "Sandbox reset to 3 demonstration vaults." });
+  }
+
+  // ---- 1-CLICK QUICK DEMO SCENARIOS (SANDBOX) ----
+  function handleScenarioHeartbeat() {
+    const now = Math.floor(Date.now() / 1000);
+    let base = sandbox;
+    let target = base.vaults.find(
+      (v) => v.status === "ACTIVE" && v.mode === "DEADMAN" && getVaultDeadline(v) > now,
+    );
+    if (!target) {
+      base = createInitialSandboxState();
+      target = base.vaults.find(
+        (v) => v.status === "ACTIVE" && v.mode === "DEADMAN" && getVaultDeadline(v) > now,
+      );
+    }
+    if (target) {
+      persistSandbox({
+        ...base,
+        vaults: base.vaults.map((v) =>
+          v.id === target!.id ? { ...v, lastHeartbeat: now } : v,
+        ),
+      });
+      setTab("vaults");
+      setBanner({
+        kind: "success",
+        text: `Heartbeat recorded on Vault #${target.id.toString()} (${target.label ?? "Dead Man's Switch"}). Countdown reset!`,
+      });
+    }
+  }
+
+  function handleScenarioClaim() {
+    const now = Math.floor(Date.now() / 1000);
+    let base = sandbox;
+    let mature = base.vaults.find((v) => v.status === "ACTIVE" && getVaultDeadline(v) <= now);
+    if (!mature) {
+      const anyActive = base.vaults.find((v) => v.status === "ACTIVE");
+      if (!anyActive) {
+        base = createInitialSandboxState();
+      }
+      mature = base.vaults.find((v) => v.status === "ACTIVE");
+    }
+    if (mature) {
+      persistSandbox({
+        ...base,
+        vaults: base.vaults.map((v) =>
+          v.id === mature!.id ? { ...v, status: "CLAIMED", amount: BigInt(0) } : v,
+        ),
+      });
+      setTab("vaults");
+      setBanner({
+        kind: "success",
+        text: `Beneficiary claimed ${mature.label ?? `Vault #${mature.id.toString()}`} after deadline reached.`,
+      });
+    }
+  }
+
+  function handleScenarioVetoDrill() {
+    let base = sandbox;
+    let armed = base.vaults.find(
+      (v) =>
+        v.status === "ACTIVE" &&
+        v.vetoPubkeyHash.toLowerCase() === base.demoVetoKey.pubkeyKeccakHash.toLowerCase(),
+    );
+    if (!armed) {
+      base = createInitialSandboxState();
+      persistSandbox(base);
+      armed = base.vaults.find(
+        (v) =>
+          v.status === "ACTIVE" &&
+          v.vetoPubkeyHash.toLowerCase() === base.demoVetoKey.pubkeyKeccakHash.toLowerCase(),
+      );
+    }
+    if (armed) {
+      setVetoTargetId(armed.id);
+    }
+    setVetoAutoLoadSignal((n) => n + 1);
+    setTab("veto");
+    setBanner({
+      kind: "info",
+      text: "Q-Day Drill ready: armed vault and 2,592-byte ML-DSA-87 demo keyfile loaded. Click 'Sign with ML-DSA-87 & rescue funds'.",
+    });
   }
 
   const displayedVaults = mode === "sandbox" ? sandbox.vaults : liveVaults;
   const activeAddress = mode === "sandbox" ? SANDBOX_OWNER : walletAddress;
+  const totalActiveWei = displayedVaults
+    .filter((v) => v.status === "ACTIVE")
+    .reduce((acc, v) => acc + v.amount, BigInt(0));
+  const activeVaultCount = displayedVaults.filter((v) => v.status === "ACTIVE").length;
 
   return (
     <div className="min-h-screen bg-[#FAF9F5] text-[#151615] flex flex-col">
-      {/* Clean 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 bg-[#FAF9F5]/95 backdrop-blur-sm border-b border-[#151615]/8">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-line Wordmark */}
-          <Link
-            href="/"
-            className="font-serif italic text-[28px] leading-none tracking-tight text-[#151615] whitespace-nowrap shrink-0"
-          >
-            brankass
-          </Link>
-
-          {/* Zone 2: Concise single-line nav links */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#696C64]">
-            <button
-              type="button"
-              onClick={() => setTab("vaults")}
-              className={`transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                tab === "vaults"
-                  ? "text-[#151615] underline underline-offset-8 decoration-[#FA7F62] decoration-2"
-                  : "hover:text-[#151615]"
-              }`}
-            >
-              Active Vaults
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("create")}
-              className={`transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                tab === "create"
-                  ? "text-[#151615] underline underline-offset-8 decoration-[#FA7F62] decoration-2"
-                  : "hover:text-[#151615]"
-              }`}
-            >
-              Create Vault
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("veto")}
-              className={`transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                tab === "veto"
-                  ? "text-[#151615] underline underline-offset-8 decoration-[#FA7F62] decoration-2"
-                  : "hover:text-[#151615]"
-              }`}
-            >
-              Emergency Veto
-            </button>
-          </nav>
-
-          {/* Zone 3: Single Primary Wallet Action */}
-          <div className="shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                discoverEip6963Providers().then(setProviders).catch(() => {});
-                setWalletModalOpen(true);
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#2C3426] text-[#FAF9F5] text-xs font-medium hover:bg-[#1f261b] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Wallet className="w-3.5 h-3.5 text-[#FA7F62]" />
-              <span className="font-mono">
-                {walletAddress ? shortenAddress(walletAddress, 6, 4) : "Connect QoreX"}
-              </span>
-            </button>
-          </div>
-        </div>
-      </header>
+      {/* Top Floating Pill Navbar */}
+      <div className="pt-4 sm:pt-5 px-3 sm:px-4">
+        <PillNavbar
+          items={[
+            { label: "Active Vaults", active: tab === "vaults", onClick: () => setTab("vaults") },
+            { label: "Create Vault", active: tab === "create", onClick: () => setTab("create") },
+            { label: "Emergency Veto", active: tab === "veto", onClick: () => setTab("veto") },
+            { label: "Explorer", href: DIANA_EXPLORER_URL, external: true },
+          ]}
+          ctaLabel={walletAddress ? shortenAddress(walletAddress, 6, 4) : "Connect QoreX"}
+          ctaMobileLabel={walletAddress ? shortenAddress(walletAddress, 4, 3) : "Connect"}
+          ctaOnClick={() => {
+            discoverEip6963Providers().then(setProviders).catch(() => {});
+            setWalletModalOpen(true);
+          }}
+          ctaVariant="forest"
+          ctaIcon="wallet"
+        />
+      </div>
 
       {/* Main Workspace Container */}
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
-        {/* Workspace Toolbar: Heading + Mode Switcher + Mobile Tab Switcher */}
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+      <main className="flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {/* Clean Bicara-style Header Row */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#151615]">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#151615]">
               Quantum vault{" "}
-              <span className="font-serif italic font-normal text-[34px] sm:text-[42px]">
+              <span className="font-serif italic font-normal text-[28px] sm:text-[34px] text-[#2C3426]">
                 workspace
               </span>
             </h1>
-            <p className="mt-1 text-sm text-[#696C64]">
-              Manage time-locks, inheritance heartbeats, and on-chain ML-DSA-87 emergency
-              rescues.
+            <p className="mt-0.5 text-xs sm:text-sm text-[#696C64]">
+              Test instantly in Sandbox with real FIPS-204 ML-DSA-87 or transact live on QoreChain
+              Diana (9800).
             </p>
           </div>
 
-          {/* Segmented Execution Mode Switcher (Sandbox vs Live Diana Testnet) */}
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#EFF2E9] self-start">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("sandbox");
-                setBanner(null);
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                mode === "sandbox"
-                  ? "bg-white text-[#151615] shadow-xs"
-                  : "text-[#696C64] hover:text-[#151615]"
-              }`}
-            >
-              Interactive Sandbox
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("live");
-                setBanner(null);
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                mode === "live"
-                  ? "bg-white text-[#151615] shadow-xs"
-                  : "text-[#696C64] hover:text-[#151615]"
-              }`}
-            >
-              Live Diana Testnet
-            </button>
-          </div>
-        </div>
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+            {/* High-Contrast Segmented Mode Pill */}
+            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#EFECE4] border border-[#151615]/8">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("sandbox");
+                  setBanner(null);
+                }}
+                className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  mode === "sandbox"
+                    ? "bg-[#2C3426] text-[#FAF9F5] shadow-xs"
+                    : "text-[#696C64] hover:text-[#151615]"
+                }`}
+              >
+                Instant Sandbox
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("live");
+                  setBanner(null);
+                }}
+                className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  mode === "live"
+                    ? "bg-[#2C3426] text-[#FAF9F5] shadow-xs"
+                    : "text-[#696C64] hover:text-[#151615]"
+                }`}
+              >
+                Live Diana (9800)
+              </button>
+            </div>
 
-        {/* Mobile Tab Selector */}
-        <div className="flex md:hidden items-center gap-1 p-1 rounded-xl bg-[#EFF2E9]">
-          {(
-            [
-              { id: "vaults", label: "Active Vaults" },
-              { id: "create", label: "Create Vault" },
-              { id: "veto", label: "Emergency Veto" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`flex-1 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                tab === item.id
-                  ? "bg-white text-[#151615] shadow-xs"
-                  : "text-[#696C64]"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+            {mode === "sandbox" ? (
+              <button
+                type="button"
+                onClick={handleResetSandbox}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#151615]/10 text-xs font-medium text-[#151615] hover:border-[#FA7F62] transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (walletAddress) {
+                    void refreshLiveState(walletAddress);
+                  } else {
+                    void refreshPublicVetoVaults();
+                  }
+                }}
+                disabled={isRefreshing}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#151615]/10 text-xs font-medium text-[#151615] hover:border-[#FA7F62] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+                <span>Refresh</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Action Feedback Banner */}
         {banner && (
           <div
             role="status"
-            className={`rounded-xl px-4 py-3 border flex items-start justify-between gap-3 text-xs ${
+            className={`rounded-2xl px-4 py-3 border flex items-start justify-between gap-3 text-xs ${
               banner.kind === "error"
                 ? "bg-[#FEF2F2] border-[#DC2626]/25 text-[#991B1B]"
                 : banner.kind === "success"
                   ? "bg-[#EFF2E9] border-[#16A34A]/25 text-[#151615]"
-                  : "bg-[#F8E6DD]/70 border-[#FA7F62]/30 text-[#151615]"
+                  : "bg-[#F8E6DD]/75 border-[#FA7F62]/35 text-[#151615]"
             }`}
           >
             <div className="flex items-start gap-2.5 min-w-0">
@@ -967,38 +926,35 @@ export default function BrankassWorkspace() {
           </div>
         )}
 
-        {/* Quantum Readiness & EVM Authorisation Window Panel */}
+        {/* Bento 3-Card Console */}
         <QuantumReadinessPanel
           mode={mode}
+          activeTab={tab}
+          totalActiveWei={totalActiveWei}
+          activeVaultCount={activeVaultCount}
+          totalVaultCount={displayedVaults.length}
           walletAddress={walletAddress}
           walletName={walletName}
           chainId={chainId}
           balanceWei={balanceWei}
           pqcStatus={pqcStatus}
           evmWindow={evmWindow}
-          contractAddress={contractAddress}
-          onContractAddressChange={handleContractAddressChange}
-          lastHybridTxHash={
-            mode === "sandbox" ? sandbox.lastHybridTxHash : lastLiveHybridTx
-          }
-          isRefreshing={isRefreshing}
-          isOpeningWindow={isOpeningWindow}
-          isDeployingContract={isDeployingContract}
+          lastHybridTxHash={mode === "sandbox" ? sandbox.lastHybridTxHash : lastLiveHybridTx}
+          isSigningHybrid={isSigningHybrid}
           qorexNativeDetected={qorexNativeDetected}
-          onRefresh={() => {
-            if (walletAddress) refreshLiveState(walletAddress, contractAddress);
-          }}
+          onNavigateTab={setTab}
           onSwitchNetwork={handleSwitchNetwork}
           onHybridCheckIn={handleHybridCheckIn}
-          onDeployContract={handleDeployContract}
-          onResetSandbox={handleResetSandbox}
           onConnectWallet={() => {
             discoverEip6963Providers().then(setProviders).catch(() => {});
             setWalletModalOpen(true);
           }}
+          onScenarioHeartbeat={handleScenarioHeartbeat}
+          onScenarioClaim={handleScenarioClaim}
+          onScenarioVetoDrill={handleScenarioVetoDrill}
         />
 
-        {/* Active View Content */}
+        {/* Active Tab View */}
         {tab === "vaults" && (
           <VaultList
             mode={mode}
@@ -1022,6 +978,9 @@ export default function BrankassWorkspace() {
           <CreateVaultForm
             mode={mode}
             activeAddress={activeAddress}
+            ownerPossessionProven={
+              mode === "sandbox" ? true : Boolean(pqcStatus?.possessionProven)
+            }
             isSubmitting={isSubmitting}
             onSubmit={handleCreateVault}
           />
@@ -1032,7 +991,8 @@ export default function BrankassWorkspace() {
             mode={mode}
             vaults={mode === "sandbox" ? sandbox.vaults : liveVetoVaults}
             initialVaultId={vetoTargetId}
-            contractAddress={(isAddress(contractAddress) ? contractAddress : "") as Address | ""}
+            autoLoadDemoSignal={vetoAutoLoadSignal}
+            contractAddress={contractAddress}
             walletAddress={walletAddress}
             sandboxDemoKey={sandbox.demoVetoKey}
             isSubmitting={isSubmitting}
@@ -1042,18 +1002,18 @@ export default function BrankassWorkspace() {
         )}
       </main>
 
-      {/* Quiet Workspace Footer */}
-      <footer className="border-t border-[#151615]/8 py-6">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#696C64]">
+      {/* Clean Footer */}
+      <footer className="border-t border-[#151615]/8 py-5 mt-8">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#696C64]">
           <span>
             Brankass · MIT License · Native QoreChain EVM Precompiles (0x…0a01 &amp; 0x…0a02)
           </span>
           <div className="flex items-center gap-4">
             <Link href="/" className="hover:text-[#151615] transition-colors">
-              Landing
+              Overview
             </Link>
             <a
-              href="https://explore.qore.network"
+              href={DIANA_EXPLORER_URL}
               target="_blank"
               rel="noreferrer"
               className="hover:text-[#151615] transition-colors"
@@ -1080,14 +1040,14 @@ export default function BrankassWorkspace() {
                   Connect QoreChain wallet
                 </h2>
                 <p className="mt-0.5 text-xs text-[#696C64]">
-                  Discovered via EIP-6963 · Use a Coin-60 Ethereum account in QoreX
+                  Discovered via EIP-6963 · Select a Coin-60 Ethereum account in QoreX
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setWalletModalOpen(false)}
                 aria-label="Close wallet dialog"
-                className="w-9 h-9 rounded-xl bg-[#EFF2E9] flex items-center justify-center text-[#151615] hover:bg-[#e3e8db] cursor-pointer"
+                className="w-9 h-9 rounded-full bg-[#EFF2E9] flex items-center justify-center text-[#151615] hover:bg-[#e3e8db] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1097,9 +1057,8 @@ export default function BrankassWorkspace() {
               <div className="rounded-xl bg-white border border-[#151615]/10 p-4 text-xs text-[#696C64] space-y-2">
                 <p className="font-medium text-[#151615]">No browser wallet detected</p>
                 <p>
-                  Install the <strong>QoreX</strong> browser extension (and add an Ethereum
-                  Coin-60 account), or continue testing immediately in{" "}
-                  <strong>Interactive Sandbox</strong> mode.
+                  Install the <strong>QoreX</strong> browser extension (with an Ethereum Coin-60
+                  account), or explore immediately in <strong>Instant Sandbox</strong> mode.
                 </p>
                 <button
                   type="button"
@@ -1107,9 +1066,9 @@ export default function BrankassWorkspace() {
                     setMode("sandbox");
                     setWalletModalOpen(false);
                   }}
-                  className="mt-2 px-4 py-2 rounded-xl bg-[#FA7F62] text-[#151615] font-semibold cursor-pointer"
+                  className="mt-2 px-4 py-2 rounded-full bg-[#FA7F62] text-[#151615] font-semibold cursor-pointer"
                 >
-                  Use Interactive Sandbox
+                  Use Instant Sandbox
                 </button>
               </div>
             ) : (
@@ -1134,9 +1093,8 @@ export default function BrankassWorkspace() {
             )}
 
             <p className="text-[11px] leading-relaxed text-[#696C64] pt-2 border-t border-[#151615]/8">
-              Reminder from QoreChain docs: EVM transactions require an{" "}
-              <span className="font-mono text-[#151615]">eth_secp256k1</span> (Coin 60)
-              account with a registered ML-DSA-87 key and an open EVM authorisation window.
+              EVM writes require an <span className="font-mono text-[#151615]">eth_secp256k1</span>{" "}
+              (Coin 60) account with a registered ML-DSA-87 key and an active EVM window.
             </p>
           </div>
         </div>

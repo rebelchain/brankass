@@ -9,13 +9,16 @@ import {
   parseEther,
 } from "viem";
 import {
-  Check,
+  ArrowRight,
+  CheckCircle2,
+  Circle,
   Download,
   KeyRound,
   Lock,
   ShieldCheck,
   Timer,
 } from "lucide-react";
+import ArcGauge from "@/components/ui/ArcGauge";
 import {
   type VetoKeyFile,
   generateVetoKeyFile,
@@ -39,16 +42,17 @@ export interface CreateVaultPayload {
 interface CreateVaultFormProps {
   mode: "sandbox" | "live";
   activeAddress: Address | null;
+  ownerPossessionProven: boolean;
   isSubmitting: boolean;
   onSubmit: (payload: CreateVaultPayload) => Promise<void>;
 }
 
 const DURATION_PRESETS = [
-  { label: "60s Demo", seconds: 60 },
-  { label: "5 min", seconds: 300 },
-  { label: "1 day", seconds: 86400 },
-  { label: "30 days", seconds: 86400 * 30 },
-  { label: "1 year", seconds: 86400 * 365 },
+  { label: "60s Demo", seconds: 60, gaugePct: 24 },
+  { label: "5 min", seconds: 300, gaugePct: 42 },
+  { label: "1 day", seconds: 86400, gaugePct: 62 },
+  { label: "30 days", seconds: 86400 * 30, gaugePct: 82 },
+  { label: "1 year", seconds: 86400 * 365, gaugePct: 100 },
 ] as const;
 
 const ZERO_BYTES32: Hex =
@@ -57,23 +61,26 @@ const ZERO_BYTES32: Hex =
 export default function CreateVaultForm({
   mode,
   activeAddress,
+  ownerPossessionProven,
   isSubmitting,
   onSubmit,
 }: CreateVaultFormProps) {
   const [vaultMode, setVaultMode] = useState<VaultModeName>("DEADMAN");
-  const [label, setLabel] = useState("Long-Term Post-Quantum Vault");
+  const [label, setLabel] = useState("Family Post-Quantum Reserve");
   const [beneficiary, setBeneficiary] = useState<string>(
     mode === "sandbox" ? SANDBOX_BENEFICIARY : "",
   );
-  const [amountQor, setAmountQor] = useState("0.1");
+  const [amountQor, setAmountQor] = useState("0.2");
   const [durationSeconds, setDurationSeconds] = useState<number>(60);
   const [recoveryNote, setRecoveryNote] = useState("");
-  const [strictPoP, setStrictPoP] = useState(false);
   const [vetoKey, setVetoKey] = useState<VetoKeyFile | null>(null);
   const [downloadedKey, setDownloadedKey] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const noteDigest = hashRecoveryNote(recoveryNote);
+  const hasNote = noteDigest !== ZERO_BYTES32;
+  const activePreset =
+    DURATION_PRESETS.find((p) => p.seconds === durationSeconds) ?? DURATION_PRESETS[0];
 
   function handleGenerateVetoKey() {
     const keyFile = generateVetoKeyFile();
@@ -117,80 +124,72 @@ export default function CreateVaultForm({
       return;
     }
 
-    if (!Number.isFinite(durationSeconds) || durationSeconds < 60) {
-      setValidationError("Duration must be at least 60 seconds.");
-      return;
-    }
-
     await onSubmit({
       label: label.trim() || "Brankass Vault",
       beneficiary: normalizedBeneficiary,
       amountWei,
       mode: vaultMode,
-      durationSeconds: Math.floor(durationSeconds),
+      durationSeconds,
       noteHash: noteDigest,
       vetoPubkeyHash: vetoKey ? vetoKey.pubkeyKeccakHash : ZERO_BYTES32,
-      strictPoP,
+      strictPoP: ownerPossessionProven,
       generatedKeyFile: vetoKey,
     });
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* Main Form Surface */}
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      {/* LEFT: Streamlined Vault Configurator */}
       <form
         onSubmit={handleFormSubmit}
-        className="lg:col-span-8 rounded-2xl bg-white border border-[#151615]/10 p-6 sm:p-8 space-y-6"
+        className="lg:col-span-7 rounded-3xl bg-white border border-[#151615]/8 p-6 sm:p-7 space-y-5 shadow-[0_8px_28px_rgba(21,22,21,0.035)]"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-[#151615]/8">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[#151615]/8">
           <div>
-            <h3 className="text-xl font-semibold text-[#151615] tracking-tight">
-              Configure a new vault
+            <h3 className="text-lg font-semibold text-[#151615] tracking-tight">
+              Configure quantum vault
             </h3>
-            <p className="mt-1 text-sm text-[#696C64]">
-              Enforced on-chain via precompile{" "}
-              <span className="font-mono text-[#151615]">0x…0a02</span>{" "}
-              (ML-DSA-87 key gate).
+            <p className="mt-0.5 text-xs text-[#696C64]">
+              Protected on-chain by QoreChain precompiles{" "}
+              <span className="font-mono text-[#151615]">0x…0a02</span> &amp;{" "}
+              <span className="font-mono text-[#151615]">0x…0a01</span>.
             </p>
           </div>
 
-          {/* Segmented Vault Mode Switcher */}
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#EFF2E9] self-start">
+          {/* Mode Pill Toggle */}
+          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#EFECE4] self-start">
             <button
               type="button"
               onClick={() => setVaultMode("DEADMAN")}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                 vaultMode === "DEADMAN"
-                  ? "bg-white text-[#151615] shadow-xs"
+                  ? "bg-white text-[#151615] shadow-xs font-semibold"
                   : "text-[#696C64] hover:text-[#151615]"
               }`}
             >
-              <Timer className="w-3.5 h-3.5" />
+              <Timer className="w-3.5 h-3.5 text-[#FA7F62]" />
               <span>Dead Man&apos;s Switch</span>
             </button>
             <button
               type="button"
               onClick={() => setVaultMode("TIMELOCK")}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                 vaultMode === "TIMELOCK"
-                  ? "bg-white text-[#151615] shadow-xs"
+                  ? "bg-white text-[#151615] shadow-xs font-semibold"
                   : "text-[#696C64] hover:text-[#151615]"
               }`}
             >
-              <Lock className="w-3.5 h-3.5" />
+              <Lock className="w-3.5 h-3.5 text-[#2C3426]" />
               <span>Time-Lock</span>
             </button>
           </div>
         </div>
 
-        {/* Vault Label & Deposit */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <div>
-            <label
-              htmlFor="vault-label"
-              className="block text-xs font-medium text-[#151615]"
-            >
-              Vault label (local display)
+        {/* Label & Amount */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="sm:col-span-2">
+            <label htmlFor="vault-label" className="block text-xs font-medium text-[#151615]">
+              Vault name
             </label>
             <input
               id="vault-label"
@@ -198,16 +197,13 @@ export default function CreateVaultForm({
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder="e.g. Family Reserve"
-              className="mt-2 w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F5] border border-[#151615]/12 text-sm text-[#151615] placeholder:text-[#C3C4C1]"
+              className="mt-1.5 w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F5] border border-[#151615]/10 text-sm text-[#151615] placeholder:text-[#C3C4C1]"
             />
           </div>
 
           <div>
-            <label
-              htmlFor="vault-amount"
-              className="block text-xs font-medium text-[#151615]"
-            >
-              Deposit amount (QOR)
+            <label htmlFor="vault-amount" className="block text-xs font-medium text-[#151615]">
+              Amount (QOR)
             </label>
             <input
               id="vault-amount"
@@ -215,35 +211,35 @@ export default function CreateVaultForm({
               inputMode="decimal"
               value={amountQor}
               onChange={(e) => setAmountQor(e.target.value)}
-              placeholder="0.1"
-              className="mt-2 w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F5] border border-[#151615]/12 font-mono text-sm text-[#151615] tabular-nums"
+              placeholder="0.2"
+              className="mt-1.5 w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F5] border border-[#151615]/10 font-mono text-sm font-semibold text-[#151615] tabular-nums"
             />
           </div>
         </div>
 
-        {/* Beneficiary Address */}
+        {/* Beneficiary */}
         <div>
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="vault-beneficiary"
               className="block text-xs font-medium text-[#151615]"
             >
-              Beneficiary address (0x EVM format)
+              Beneficiary / Heir address (0x…)
             </label>
-            <div className="flex items-center gap-3 text-xs text-[#696C64]">
+            <div className="flex items-center gap-2">
               {activeAddress && (
                 <button
                   type="button"
                   onClick={() => setBeneficiary(activeAddress)}
-                  className="underline underline-offset-2 hover:text-[#151615] cursor-pointer"
+                  className="px-2.5 py-0.5 rounded-full bg-[#EFECE4] text-[11px] font-medium text-[#151615] hover:bg-[#FA7F62] transition-colors cursor-pointer"
                 >
-                  Use my address
+                  My wallet
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setBeneficiary(SANDBOX_BENEFICIARY)}
-                className="underline underline-offset-2 hover:text-[#151615] cursor-pointer"
+                className="px-2.5 py-0.5 rounded-full bg-[#EFECE4] text-[11px] font-medium text-[#151615] hover:bg-[#FA7F62] transition-colors cursor-pointer"
               >
                 Sample heir
               </button>
@@ -255,146 +251,104 @@ export default function CreateVaultForm({
             value={beneficiary}
             onChange={(e) => setBeneficiary(e.target.value)}
             placeholder="0x…"
-            className="mt-2 w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F5] border border-[#151615]/12 font-mono text-sm text-[#151615] placeholder:text-[#C3C4C1]"
+            className="mt-1.5 w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F5] border border-[#151615]/10 font-mono text-xs sm:text-sm text-[#151615] placeholder:text-[#C3C4C1]"
           />
         </div>
 
-        {/* Duration / Heartbeat Interval */}
+        {/* Clean 5-Pill Duration Selector (Zero raw seconds clutter) */}
         <div>
-          <label
-            htmlFor="vault-duration"
-            className="block text-xs font-medium text-[#151615]"
-          >
-            {vaultMode === "DEADMAN"
-              ? "Check-in (Heartbeat) interval in seconds"
-              : "Lock duration in seconds"}
-          </label>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="block text-xs font-medium text-[#151615]">
+            {vaultMode === "DEADMAN" ? "Heartbeat check-in interval" : "Fixed lock duration"}
+          </span>
+          <div className="mt-2 grid grid-cols-5 gap-2">
             {DURATION_PRESETS.map((preset) => (
               <button
                 key={preset.label}
                 type="button"
                 onClick={() => setDurationSeconds(preset.seconds)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                className={`py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer text-center ${
                   durationSeconds === preset.seconds
-                    ? "bg-[#2C3426] text-[#FAF9F5]"
-                    : "bg-[#EFF2E9] text-[#151615] hover:bg-[#e3e8db]"
+                    ? "bg-[#2C3426] text-[#FAF9F5] shadow-xs"
+                    : "bg-[#FAF9F5] border border-[#151615]/10 text-[#696C64] hover:text-[#151615]"
                 }`}
               >
                 {preset.label}
               </button>
             ))}
-            <input
-              id="vault-duration"
-              type="number"
-              min={60}
-              max={315360000}
-              value={durationSeconds}
-              onChange={(e) => setDurationSeconds(Number(e.target.value))}
-              className="w-28 px-3 py-1.5 rounded-lg bg-[#FAF9F5] border border-[#151615]/12 font-mono text-xs text-[#151615] tabular-nums"
-            />
           </div>
-          <p className="mt-1.5 text-xs text-[#696C64]">
-            Tip for judges: pick{" "}
-            <span className="font-medium text-[#151615]">60s Demo</span> to test
-            the complete lock, heartbeat, expiry, and claim lifecycle in under
-            two minutes.
-          </p>
         </div>
 
-        {/* Privacy-Preserving Recovery Note Hash */}
+        {/* Private Recovery Note */}
         <div>
-          <label
-            htmlFor="vault-note"
-            className="block text-xs font-medium text-[#151615]"
-          >
-            Optional recovery note (hashed locally with SHAKE-256 — never stored
-            plaintext)
-          </label>
-          <textarea
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="vault-note" className="block text-xs font-medium text-[#151615]">
+              Private recovery note (optional)
+            </label>
+            <span className="font-mono text-[10.5px] text-[#696C64]">
+              Hashed in-browser via SHAKE-256
+            </span>
+          </div>
+          <input
             id="vault-note"
-            rows={2}
+            type="text"
             value={recoveryNote}
             onChange={(e) => setRecoveryNote(e.target.value)}
-            placeholder="e.g. Estate instructions envelope stored at notary office #4"
-            className="mt-2 w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F5] border border-[#151615]/12 text-sm text-[#151615] placeholder:text-[#C3C4C1] resize-none"
+            placeholder="e.g. Envelope stored in safe #2 (plaintext never leaves browser)"
+            className="mt-1.5 w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F5] border border-[#151615]/10 text-sm text-[#151615] placeholder:text-[#C3C4C1]"
           />
-          <div className="mt-1.5 font-mono text-[11px] text-[#696C64] truncate">
-            On-chain SHAKE-256 commitment: {noteDigest}
-          </div>
         </div>
 
-        {/* ML-DSA-87 Quantum Emergency Veto Key Section */}
-        <div className="pt-5 border-t border-[#151615]/8">
+        {/* Tactile ML-DSA-87 Veto Key Card */}
+        <div className="rounded-2xl bg-[#FAF9F5] border border-[#151615]/10 p-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h4 className="text-sm font-semibold text-[#151615]">
-                Quantum Emergency Veto Key (ML-DSA-87)
-              </h4>
-              <p className="mt-0.5 text-xs text-[#696C64]">
-                Generates a FIPS-204 keypair locally. Only its 32-byte{" "}
-                <span className="font-mono">keccak256</span> hash is stored
-                on-chain (pay-to-pubkey-hash).
+              <div className="text-xs font-semibold text-[#151615] flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5 text-[#FA7F62]" />
+                <span>ML-DSA-87 Quantum Veto Key</span>
+              </div>
+              <p className="mt-0.5 text-[11.5px] text-[#696C64]">
+                Generates a 2,592B FIPS-204 keypair locally; stores only a 32B{" "}
+                <span className="font-mono">keccak256</span> hash on-chain.
               </p>
             </div>
+
             <button
               type="button"
               onClick={handleGenerateVetoKey}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#EFF2E9] text-[#151615] text-xs font-medium hover:bg-[#e3e8db] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#151615]/12 text-xs font-semibold text-[#151615] hover:border-[#FA7F62] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>
-                {vetoKey
-                  ? "Regenerate ML-DSA-87 key"
-                  : "Generate ML-DSA-87 key"}
-              </span>
+              <KeyRound className="w-3.5 h-3.5 text-[#FA7F62]" />
+              <span>{vetoKey ? "Regenerate key" : "Generate key"}</span>
             </button>
           </div>
 
           {vetoKey && (
-            <div className="mt-4 p-4 rounded-xl bg-[#FAF9F5] border border-[#151615]/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="min-w-0 space-y-1">
-                <div className="text-xs font-medium text-[#16A34A] inline-flex items-center gap-1.5">
-                  <Check className="w-3.5 h-3.5" />
-                  <span>ML-DSA-87 keypair ready (2,592-byte public key)</span>
+            <div className="pt-3 border-t border-[#151615]/8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#16A34A] inline-flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>2,592-byte ML-DSA-87 keypair ready</span>
                 </div>
-                <div className="font-mono text-xs text-[#696C64] truncate">
-                  Hash committed on-chain:{" "}
-                  {shortenAddress(vetoKey.pubkeyKeccakHash, 14, 10)}
+                <div className="font-mono text-[11px] text-[#696C64] truncate">
+                  Commitment: {shortenAddress(vetoKey.pubkeyKeccakHash, 12, 8)}
                 </div>
               </div>
+
               <button
                 type="button"
                 onClick={() => handleDownloadKeyFile(vetoKey)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#2C3426] text-[#FAF9F5] text-xs font-medium hover:bg-[#1f261b] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  downloadedKey
+                    ? "bg-[#EFF2E9] text-[#16A34A]"
+                    : "bg-[#2C3426] text-[#FAF9F5] hover:bg-[#1f261b]"
+                }`}
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>
-                  {downloadedKey ? "Keyfile saved" : "Download keyfile (.json)"}
-                </span>
+                <span>{downloadedKey ? "Keyfile saved" : "Download .json"}</span>
               </button>
             </div>
           )}
         </div>
-
-        {/* Strict PoP Option */}
-        <label className="flex items-start gap-3 pt-2 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={strictPoP}
-            onChange={(e) => setStrictPoP(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-[#2C3426] rounded cursor-pointer"
-          />
-          <span className="text-xs leading-relaxed text-[#696C64]">
-            <span className="font-medium text-[#151615]">
-              Require Proof-of-Possession (Strict v3.2.4 PoP)
-            </span>{" "}
-            — Enforces{" "}
-            <span className="font-mono">possessionProven == true</span> from
-            precompile <span className="font-mono">0x…0a02</span>. Leave
-            unchecked if your testnet key was registered without PoP.
-          </span>
-        </label>
 
         {validationError && (
           <p role="alert" className="text-xs font-medium text-[#DC2626]">
@@ -402,66 +356,118 @@ export default function CreateVaultForm({
           </p>
         )}
 
-        <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
-          <div className="text-xs text-[#696C64]">
-            {mode === "sandbox"
-              ? "Executes instantly in browser sandbox (no testnet gas)."
-              : "Requires open EVM authorisation window on Diana Testnet (9800)."}
-          </div>
+        <div className="pt-1 flex items-center justify-end">
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#FA7F62] text-[#151615] text-sm font-semibold hover:bg-[#f57456] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3 rounded-full bg-[#FA7F62] text-[#151615] text-sm font-semibold shadow-[0_10px_24px_rgba(250,127,98,0.26)] hover:bg-[#f57456] disabled:opacity-50 transition-all cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4" />
             <span>
               {isSubmitting
                 ? "Confirming vault…"
                 : mode === "sandbox"
-                  ? "Create sandbox vault"
-                  : "Create vault on Diana"}
+                  ? "Create vault in Sandbox"
+                  : "Deploy vault on Diana"}
             </span>
           </button>
         </div>
       </form>
 
-      {/* Right Context Column: Plain-Language Security Summary */}
-      <aside className="lg:col-span-4 rounded-2xl bg-[#2C3426] text-[#FAF9F5] p-6 space-y-5">
-        <div>
-          <p className="text-xs text-[#EFF2E9]/70">
-            How Brankass protects this vault
-          </p>
-          <h4 className="mt-1.5 font-serif italic text-[28px] leading-tight">
-            Three native layers
+      {/* RIGHT: Live Visual Vault Blueprint Preview (Replaces wall of text) */}
+      <aside className="lg:col-span-5 rounded-3xl bg-[#EFECE4] p-4 sm:p-5 border border-[#151615]/6 space-y-4">
+        <div className="bg-white rounded-2xl p-5 border border-[#151615]/6">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-[#E5714D]">Live Vault Blueprint</span>
+            <span className="font-mono text-[11px] text-[#696C64]">
+              {vaultMode === "DEADMAN" ? "DEADMAN" : "TIMELOCK"}
+            </span>
+          </div>
+
+          <h4 className="mt-1.5 text-base font-semibold text-[#151615] truncate">
+            {label.trim() || "Untitled Vault"}
           </h4>
+
+          <div className="mt-3 flex items-baseline justify-between">
+            <span className="font-mono text-2xl font-semibold text-[#151615] tabular-nums">
+              {amountQor.trim() || "0"}{" "}
+              <span className="text-xs font-normal text-[#696C64]">QOR</span>
+            </span>
+            <span className="text-xs font-mono text-[#696C64] inline-flex items-center gap-1.5">
+              <span>{activeAddress ? shortenAddress(activeAddress, 4, 3) : "You"}</span>
+              <ArrowRight className="w-3 h-3 text-[#FA7F62]" />
+              <span>
+                {isAddress(beneficiary.trim(), { strict: false })
+                  ? shortenAddress(beneficiary.trim(), 4, 3)
+                  : "Heir"}
+              </span>
+            </span>
+          </div>
+
+          <div className="my-2">
+            <ArcGauge
+              percent={activePreset.gaugePct}
+              centerLabel={activePreset.label}
+              subLabel={vaultMode === "DEADMAN" ? "Heartbeat window" : "Maturity lock"}
+              color="#FA7F62"
+              minLabel="60s"
+              maxLabel="10y"
+            />
+          </div>
         </div>
 
-        <ol className="space-y-4 text-xs leading-relaxed text-[#EFF2E9]/85">
-          <li className="pb-4 border-b border-[#FAF9F5]/12">
-            <span className="block font-semibold text-[#FAF9F5]">
-              01. Hybrid-Signed EVM Window
+        {/* 3 Real-Time Shield Slots */}
+        <div className="rounded-2xl bg-[#2C3426] text-[#FAF9F5] p-5 space-y-3">
+          <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#EFF2E9]/65">
+            On-Chain Protection Layers
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-white/10">
+            <span className="inline-flex items-center gap-2 font-medium">
+              <CheckCircle2 className="w-4 h-4 text-[#86EFAC] shrink-0" />
+              <span>0x…0a02 PQC Gate</span>
             </span>
-            Opening a Coin-60 session on QoreChain requires a Cosmos-lane{" "}
-            <span className="font-mono">MsgOpenEVMWindow</span> co-signed with{" "}
-            <span className="font-mono">ML-DSA-87</span>.
-          </li>
-          <li className="pb-4 border-b border-[#FAF9F5]/12">
-            <span className="block font-semibold text-[#FAF9F5]">
-              02. On-Chain Key Status Gate (0x…0a02)
+            <span className="font-mono text-[11px] text-[#86EFAC]">
+              {ownerPossessionProven ? "Strict PoP" : "Registered"}
             </span>
-            <span className="font-mono">BrankassVault.createVault</span> queries
-            QoreChain&apos;s precompile directly in Solidity and rejects
-            accounts without an ML-DSA-87 key.
-          </li>
-          <li>
-            <span className="block font-semibold text-[#FAF9F5]">
-              03. ML-DSA-87 Emergency Veto (0x…0a01)
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-white/10">
+            <span className="inline-flex items-center gap-2 font-medium">
+              {vetoKey ? (
+                <CheckCircle2 className="w-4 h-4 text-[#86EFAC] shrink-0" />
+              ) : (
+                <Circle className="w-4 h-4 text-white/35 shrink-0" />
+              )}
+              <span>0x…0a01 Veto Commitment</span>
             </span>
-            If a classical key leaks during Q-Day, your downloaded veto keyfile
-            rescues funds on-chain by verifying a 4,627-byte ML-DSA-87 signature
-            in Solidity.
-          </li>
-        </ol>
+            <span
+              className={`font-mono text-[11px] ${
+                vetoKey ? "text-[#FA7F62]" : "text-white/45"
+              }`}
+            >
+              {vetoKey ? "Armed (32 B)" : "Optional"}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-xs pt-0.5">
+            <span className="inline-flex items-center gap-2 font-medium">
+              {hasNote ? (
+                <CheckCircle2 className="w-4 h-4 text-[#86EFAC] shrink-0" />
+              ) : (
+                <Circle className="w-4 h-4 text-white/35 shrink-0" />
+              )}
+              <span>SHAKE-256 Note Digest</span>
+            </span>
+            <span
+              className={`font-mono text-[11px] ${
+                hasNote ? "text-[#86EFAC]" : "text-white/45"
+              }`}
+            >
+              {hasNote ? shortenAddress(noteDigest, 6, 4) : "Blank"}
+            </span>
+          </div>
+        </div>
       </aside>
     </div>
   );

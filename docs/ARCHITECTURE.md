@@ -83,7 +83,7 @@ ML-DSA-87 keys (`2,592 B`) and signatures (`4,627 B`) are too large to store on-
 | `lib/qorechain/pqc.ts` | Browser FIPS-204 ML-DSA-87 keygen, deterministic signing, verification, `keccak256` pubkey commitment, `BRANKASS-VETO-V1|` message packing, SHAKE-256 note hashing, and JSON keyfile import/export. |
 | `lib/qorechain/network.ts` | EIP-6963 QoreX discovery, chain `9800` wallet setup, `0x...0a02` + Cosmos REST PQC status lookup, EVM window polling, hybrid `MsgSend` check-in (`qorexSignAndBroadcast`), and `pqc` error code decoding (`26`, `27`, `28`). |
 | `lib/sandbox.ts` | Deterministic Interactive Sandbox persisted in `localStorage` with 3 seeded vaults and real `@qorechain/pqc` ML-DSA-87 verification for evaluation without testnet gas. |
-| `components/workspace/` | Dual-mode workspace (`BrankassWorkspace.tsx`), vault creation & heartbeat controls, public relayer vault lookup (`1..vaultCount`) and empty live recovery default (`EmergencyVetoPanel.tsx`), and browser-direct QoreX contract deployment. |
+| `components/workspace/` | Dual-mode Bento workspace (`BrankassWorkspace.tsx`), radial PQC/window gauges (`QuantumReadinessPanel.tsx`), live vault blueprint (`CreateVaultForm.tsx`), and public relayer lookup + 153-byte payload inspector (`EmergencyVetoPanel.tsx`). |
 
 ## Build, test, and deployment pipeline
 
@@ -91,4 +91,4 @@ ML-DSA-87 keys (`2,592 B`) and signatures (`4,627 B`) are too large to store on-
 - `npm test` (`tests/brankass.test.ts`): runs 11 automated unit and edge-case tests.
 - `npm run test:live` (`scripts/verify-precompiles.ts`): runs read-only live checks against `0x...0a01` and `0x...0a02` on `qorechain-diana`.
 - `bash scripts/verify.sh`: zero-install Python stdlib verifier checking all 14 live claims against Diana REST/EVM and `brankass.vercel.app`.
-- `npm run deploy` (`scripts/deploy.ts`): CLI deployer via `@qorechain/evm` + `viem` (optional; users can also deploy directly from `/app?mode=live` using QoreX without exporting a private key).
+- `npm run deploy` (`scripts/deploy.ts`): CLI deployer via `@qorechain/evm` + `viem` for deploying a fresh `BrankassVault` instance on `qorechain-diana`.
