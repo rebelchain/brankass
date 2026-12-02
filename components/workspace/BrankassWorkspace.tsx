@@ -19,9 +19,11 @@ import {
   DEPLOYED_DIANA_CONTRACT_ADDRESS,
   DIANA_CHAIN_ID,
   DIANA_EXPLORER_URL,
+  GITHUB_REPO_URL,
   shortenAddress,
   txExplorerUrl,
 } from "@/lib/qorechain/config";
+import { GitHubMark } from "@/components/landing/JudgeFaqSection";
 import {
   type AccountPqcStatus,
   type DiscoveredProvider,
@@ -838,27 +840,40 @@ export default function BrankassWorkspace() {
             </a>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => {
-              discoverEip6963Providers().then(setProviders).catch(() => {});
-              setWalletModalOpen(true);
-            }}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-              walletAddress
-                ? "bg-[#EFF2E9] text-[#2C3426] border border-[#2C3426]/15 hover:border-[#2C3426]/30"
-                : "bg-[#151615] text-[#FAF9F5] hover:bg-[#2C3426]"
-            }`}
-          >
-            {walletAddress ? (
-              <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
-            ) : (
-              <Wallet className="w-3.5 h-3.5" />
-            )}
-            <span className={walletAddress ? "font-mono" : ""}>
-              {walletAddress ? shortenAddress(walletAddress, 6, 4) : "Connect QoreX"}
-            </span>
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="View Brankass source code on GitHub"
+              title="Source code on GitHub"
+              className="w-9 h-9 rounded-full bg-[#EFECE4]/90 hover:bg-[#EFECE4] text-[#151615] flex items-center justify-center transition-colors shrink-0"
+            >
+              <GitHubMark className="w-4 h-4" />
+            </a>
+
+            <button
+              type="button"
+              onClick={() => {
+                discoverEip6963Providers().then(setProviders).catch(() => {});
+                setWalletModalOpen(true);
+              }}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                walletAddress
+                  ? "bg-[#EFF2E9] text-[#2C3426] border border-[#2C3426]/15 hover:border-[#2C3426]/30"
+                  : "bg-[#151615] text-[#FAF9F5] hover:bg-[#2C3426]"
+              }`}
+            >
+              {walletAddress ? (
+                <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
+              ) : (
+                <Wallet className="w-3.5 h-3.5" />
+              )}
+              <span className={walletAddress ? "font-mono" : ""}>
+                {walletAddress ? shortenAddress(walletAddress, 6, 4) : "Connect QoreX"}
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Compact Mobile Tab Strip */}

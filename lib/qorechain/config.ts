@@ -12,6 +12,9 @@ export const DIANA_REST_URL =
 export const DIANA_EXPLORER_URL =
   process.env.NEXT_PUBLIC_QORE_EXPLORER_URL || "https://explore.qore.network";
 
+export const GITHUB_REPO_URL = "https://github.com/rebelchain/brankass";
+export const DEMO_VIDEO_URL = "https://youtu.be/Ml9IDjx90Fw";
+
 export const DEPLOYED_DIANA_CONTRACT_ADDRESS: Address =
   "0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2";
 
