@@ -45,7 +45,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: "overview",
     question: "What is Brankass, and what problem does it solve?",
     answer:
-      "Brankass is a zero-backend, self-custodial post-quantum vault built on QoreChain Diana Testnet (Chain ID 9800). Long-horizon crypto custody faces two unsolved failure modes: losing access or passing away (locking funds forever) and Q-Day (a quantum attacker breaking classical secp256k1 while assets are locked). Brankass solves both in a single immutable Solidity contract by combining Time-Lock savings, Dead Man's Switch inheritance, and on-chain FIPS-204 ML-DSA-87 emergency rescue.",
+      "Brankass is a zero-backend, self-custodial post-quantum vault built on QoreChain Diana Testnet (`Chain ID 9800`). Long-horizon crypto custody faces two unsolved failure modes: losing access or passing away (locking funds forever) and Q-Day (a quantum attacker breaking classical `secp256k1` while assets are locked). Brankass solves both in a single immutable Solidity contract by combining Time-Lock savings, Dead Man's Switch inheritance, and on-chain FIPS-204 `ML-DSA-87` emergency rescue.",
     meta: "Track: Quantum Pass · Immutable Contract",
   },
   {
@@ -53,7 +53,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: "overview",
     question: "How do Time-Lock and Dead Man's Switch vaults work?",
     answer:
-      "A Time-Lock vault locks native QOR until a fixed maturity timestamp, after which the designated beneficiary can call claim(vaultId). A Dead Man's Switch vault adds a recurring liveness window: as long as the owner periodically calls heartbeat(vaultId), the unlock timer resets. If the owner stops checking in and the window expires, the beneficiary can claim the vault on-chain without any centralized trustee, lawyer, or off-chain keeper.",
+      "A Time-Lock vault locks native `QOR` until a fixed maturity timestamp, after which the designated beneficiary can call `claim(vaultId)`. A Dead Man's Switch vault adds a recurring liveness window: as long as the owner periodically calls `heartbeat(vaultId)`, the unlock timer resets. If the owner stops checking in and the window expires, the beneficiary can claim the vault on-chain without any centralized trustee, lawyer, or off-chain keeper.",
     meta: "createVault() · heartbeat() · claim()",
   },
   {
@@ -61,7 +61,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: "crypto",
     question: "How does the ML-DSA-87 Emergency Veto protect against Q-Day?",
     answer:
-      "When creating a vault, your browser generates a 2,592-byte FIPS-204 ML-DSA-87 keypair locally via @qorechain/pqc and commits only its 32-byte keccak256 hash on-chain. If your EVM secp256k1 key is ever compromised while funds are locked, you (or any unrelated third-party relayer wallet) can submit a 4,627-byte ML-DSA-87 signature over a domain-separated 153-byte payload (BRANKASS_VETO_V1 + chainId + contract + vaultId + vetoNonce + recoveryAddress). The contract verifies it inside precompile 0x…0a01 and sweeps the QOR to your fresh recovery address.",
+      "When creating a vault, your browser generates a 2,592-byte FIPS-204 `ML-DSA-87` keypair locally via `@qorechain/pqc` and commits only its 32-byte `keccak256` hash on-chain. If your EVM `secp256k1` key is ever compromised while funds are locked, you (or any unrelated third-party relayer wallet) can submit a 4,627-byte `ML-DSA-87` signature over a domain-separated 153-byte payload (`BRANKASS_VETO_V1 || chainId || contract || vaultId || vetoNonce || recoveryAddress`). The contract verifies it inside precompile `0x…0a01` and sweeps the QOR to your fresh recovery address.",
     meta: "2,592B pubkey · 4,627B sig · 153B domain-separated payload",
   },
   {
@@ -69,7 +69,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: "crypto",
     question: "How does Brankass use QoreChain's native EVM precompiles?",
     answer:
-      "contracts/BrankassVault.sol calls both native QoreChain EVM precompiles directly. First, createVault() queries 0x0000000000000000000000000000000000000a02 (pqcKeyStatus) to enforce that the vault owner has a registered FIPS-204 ML-DSA-87 key and Proof of Possession (strictPoP). Second, quantumEmergencyVeto() calls 0x0000000000000000000000000000000000000a01 (pqcVerify) to verify the 4,627-byte ML-DSA-87 signature on-chain (~84k precompile gas; 302,768 total measured tx gas on Diana Testnet).",
+      "`contracts/BrankassVault.sol` calls both native QoreChain EVM precompiles directly. First, `createVault()` queries `0x0000000000000000000000000000000000000a02` (`pqcKeyStatus`) to enforce that the vault owner has a registered FIPS-204 `ML-DSA-87` key and Proof of Possession (`strictPoP`). Second, `quantumEmergencyVeto()` calls `0x0000000000000000000000000000000000000a01` (`pqcVerify`) to verify the 4,627-byte `ML-DSA-87` signature on-chain (~84k precompile gas; `302,768` total measured tx gas on Diana Testnet).",
     meta: "Precompiles 0x…0a01 & 0x…0a02",
   },
   {
@@ -77,7 +77,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: "crypto",
     question: "Why does QoreX ask me to open an 'EVM access window' in Live Diana mode?",
     answer:
-      "Ordinary EVM transactions only use classical secp256k1 signatures, so QoreChain keeps EVM execution locked by default for post-quantum accounts. To send live transactions on Diana, open the QoreX extension, go to EVM access window, switch 'What the window admits' from 'QOR transfers only' to 'Any contract', set short block/transaction/QOR caps (for example 300 blocks, 5 txs, 5 QOR), approve the Hybrid signature, and close the window when finished.",
+      "Ordinary EVM transactions only use classical `secp256k1` signatures, so QoreChain keeps EVM execution locked by default for post-quantum accounts. To send live transactions on Diana, open the QoreX extension, go to `EVM access window`, switch `What the window admits` from `QOR transfers only` to `Any contract`, set short block, transaction, and QOR caps (for example `300` blocks, `5` txs, `5 QOR`), approve the Hybrid signature, and close the window when finished.",
     meta: "QoreX Extension · Hybrid Security Guardrail",
   },
   {
@@ -85,7 +85,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: "judges",
     question: "What is the difference between Instant Sandbox and Live Diana (9800)?",
     answer:
-      "Instant Sandbox simulates Diana Testnet state in your browser's localStorage while still running real client-side FIPS-204 ML-DSA-87 key generation, SHAKE-256 note hashing, and 4,627-byte signature verification via @qorechain/pqc—so judges can test every flow in 30 seconds with zero faucet delay. Live Diana (9800) connects via QoreX Wallet directly to the immutable BrankassVault contract deployed at 0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2.",
+      "Instant Sandbox simulates Diana Testnet state in your browser's `localStorage` while still running real client-side FIPS-204 `ML-DSA-87` key generation, `SHAKE-256` note hashing, and 4,627-byte signature verification via `@qorechain/pqc`, so judges can test every flow in 30 seconds with zero faucet delay. Live Diana (`9800`) connects via QoreX Wallet directly to the immutable `BrankassVault` contract deployed at `0x9ee6a0a4db63d4cd7733d704b849b6c4bc8cb7b2`.",
     meta: "Zero-friction judge testing + Live testnet contract",
   },
   {
@@ -93,7 +93,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: "crypto",
     question: "Is there any backend server, custodial key, or off-chain signer?",
     answer:
-      "No. Brankass has zero backend servers, zero databases, and zero API keys. It is a static Next.js frontend talking directly to QoreChain Diana RPC/REST and the immutable Solidity contract. Optional recovery notes are hashed locally with SHAKE-256 so plaintext never leaves your browser, and ML-DSA-87 veto private keys exist only inside the offline .json keyfile you download.",
+      "No. Brankass has zero backend servers, zero databases, and zero API keys. It is a static Next.js frontend talking directly to QoreChain Diana RPC/REST and the immutable Solidity contract. Optional recovery notes are hashed locally with `SHAKE-256` so plaintext never leaves your browser, and `ML-DSA-87` veto private keys exist only inside the offline `.json` keyfile you download.",
     meta: "100% client-side · SHAKE-256 note commitment",
   },
   {
@@ -101,7 +101,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: "judges",
     question: "How can a judge independently verify all on-chain claims?",
     answer:
-      "Clone the GitHub repository and run `bash scripts/verify.sh` (uses only Python 3 stdlib, no `npm install` required). It checks 14 live claims against `api-testnet.qore.host`, `evm-testnet.qore.host`, the deployed BrankassVault bytecode, and live transaction receipts for `createVault`, `heartbeat`, `claim`, and `quantumEmergencyVeto`. Full transaction hashes and threat assumptions are documented in `PROOF.md`, `THREAT_MODEL.md`, and `LIMITS.md`.",
+      "Clone the GitHub repository and run `bash scripts/verify.sh` (uses only Python 3 stdlib, no `npm install` required). It checks 14 live claims against `api-testnet.qore.host`, `evm-testnet.qore.host`, the deployed `BrankassVault` bytecode, and live transaction receipts for `createVault`, `heartbeat`, `claim`, and `quantumEmergencyVeto`. Full transaction hashes and threat assumptions are documented in `PROOF.md`, `THREAT_MODEL.md`, and `LIMITS.md`.",
     command: "bash scripts/verify.sh",
     meta: "14/14 live on-chain checks · zero npm install",
   },
@@ -110,7 +110,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: "judges",
     question: "What are the current limitations and audit status?",
     answer:
-      "Brankass is an unaudited hackathon prototype deployed on QoreChain Diana Testnet and should not hold mainnet value. It currently locks native QOR only (ERC-20 support is out of scope), relies on the user safekeeping their offline ML-DSA-87 veto keyfile (losing the keyfile disables emergency veto, though normal Time-Lock/Dead Man's Switch claims remain unaffected), and relies on Diana's 0x…0a02 precompile for creation-time PoP gating.",
+      "Brankass is an unaudited hackathon prototype deployed on QoreChain Diana Testnet and should not hold mainnet value. It currently locks native `QOR` only (`ERC-20` support is out of scope), relies on the user safekeeping their offline `ML-DSA-87` veto `.json` keyfile (losing the keyfile disables emergency veto, though normal Time-Lock and Dead Man's Switch claims remain unaffected), and relies on Diana's `0x…0a02` precompile for creation-time PoP gating. Full details are in `LIMITS.md` and `THREAT_MODEL.md`.",
     meta: "Documented in LIMITS.md & THREAT_MODEL.md",
   },
 ];
