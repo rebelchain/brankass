@@ -1,13 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import type { EvmWindow } from "@qorechain/evm";
 import { formatEther } from "viem";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
   HeartPulse,
+  HelpCircle,
   ShieldAlert,
   ShieldCheck,
   Wallet,
@@ -80,6 +84,18 @@ export default function QuantumReadinessPanel({
   const pqcRegistered = isSandbox ? true : Boolean(pqcStatus?.registered);
   const pqcPopProven = isSandbox ? true : Boolean(pqcStatus?.possessionProven);
   const evmOpen = isSandbox ? true : Boolean(evmWindow?.live);
+  const [guideToggle, setGuideToggle] = useState<boolean | null>(null);
+  const [copiedContract, setCopiedContract] = useState(false);
+
+  const showWindowGuide = guideToggle !== null ? guideToggle : !isSandbox && !evmOpen;
+
+  function handleCopyContract() {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(DEPLOYED_DIANA_CONTRACT_ADDRESS).catch(() => {});
+      setCopiedContract(true);
+      window.setTimeout(() => setCopiedContract(false), 1800);
+    }
+  }
 
   const windowFillPct = isSandbox
     ? 86
@@ -279,16 +295,102 @@ export default function QuantumReadinessPanel({
                 style={{ width: `${windowFillPct}%` }}
               />
             </div>
-            <p className="font-mono text-[11px] text-[#696C64] tabular-nums">
-              {isSandbox
-                ? "3,600 blks · 25 txs · 50 QOR cap"
-                : evmWindow?.live
-                  ? `${evmWindow.remainingBlocks.toString()} blks · ${evmWindow.remainingTxs.toString()} txs left`
-                  : "Open via QoreX Hybrid Check-In"}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono text-[11px] text-[#696C64] tabular-nums truncate">
+                {isSandbox
+                  ? "3,600 blks · 25 txs · 50 QOR cap"
+                  : evmWindow?.live
+                    ? `${evmWindow.remainingBlocks.toString()} blks · ${evmWindow.remainingTxs.toString()} txs left`
+                    : "Required before live transactions"}
+              </p>
+              <button
+                type="button"
+                onClick={() => setGuideToggle(!showWindowGuide)}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2C3426] hover:text-[#E5714D] cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <HelpCircle className="w-3 h-3" />
+                <span>{showWindowGuide ? "Hide guide" : "How to open"}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Expandable QoreX EVM Auth Window Guide (auto-opens when Closed in Live Diana) */}
+      {showWindowGuide && (
+        <div className="px-5 py-4 bg-[#FAF9F5] border-t border-[#151615]/8 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-[#151615]">
+                Why EVM Auth Window is required on QoreChain
+              </p>
+              <p className="mt-0.5 text-xs text-[#696C64] max-w-3xl">
+                Standard EVM transactions only use classical{" "}
+                <span className="font-mono text-[#151615]">secp256k1</span>. QoreChain keeps EVM
+                execution locked by default until you open a temporary{" "}
+                <span className="font-medium text-[#151615]">ML-DSA-87 authorized session</span> in
+                QoreX with strict block, tx-count, and QOR spending caps.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyContract}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#151615]/10 text-[11px] font-mono text-[#151615] hover:border-[#FA7F62] transition-colors cursor-pointer shrink-0"
+            >
+              {copiedContract ? (
+                <>
+                  <Check className="w-3 h-3 text-[#16A34A]" />
+                  <span>Copied contract</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3 text-[#696C64]" />
+                  <span>Copy {shortenAddress(DEPLOYED_DIANA_CONTRACT_ADDRESS, 6, 4)}</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+            <div className="rounded-xl bg-white border border-[#151615]/8 p-3">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#E5714D]">
+                Step 1 · Open QoreX
+              </span>
+              <p className="mt-1 font-medium text-[#151615]">Go to EVM Auth Window</p>
+              <p className="mt-0.5 text-[11px] text-[#696C64]">
+                Open the QoreX browser extension on your Coin-60 Diana account and select{" "}
+                <span className="font-medium text-[#151615]">EVM Window</span>.
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-white border border-[#151615]/8 p-3">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#E5714D]">
+                Step 2 · Target Contract
+              </span>
+              <p className="mt-1 font-medium text-[#151615]">Select Any contract (or Brankass)</p>
+              <p className="mt-0.5 text-[11px] text-[#696C64]">
+                Choose <span className="font-medium text-[#151615]">Any contract</span> for quick
+                testing, or paste the BrankassVault address above for strict scoping.
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-white border border-[#151615]/8 p-3">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#E5714D]">
+                Step 3 · Session Caps &amp; Sign
+              </span>
+              <p className="mt-1 font-medium text-[#151615]">
+                Blocks: <span className="font-mono">3600</span> · Txs:{" "}
+                <span className="font-mono">25</span> · Cap:{" "}
+                <span className="font-mono">50 QOR</span>
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#696C64]">
+                Approve the Hybrid signature in QoreX, then click{" "}
+                <span className="font-medium text-[#151615]">Refresh</span> above.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Sandbox-Only 1-Click Quick Actions Strip (hidden in Live Diana) */}
       {isSandbox && (

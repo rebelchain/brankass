@@ -279,7 +279,10 @@ export default function VaultList({
                                 : "Lock countdown"}
                         </span>
                       </span>
-                      <span className="font-mono font-semibold text-[#151615] tabular-nums">
+                      <span
+                        suppressHydrationWarning
+                        className="font-mono font-semibold text-[#151615] tabular-nums"
+                      >
                         {vault.status !== "ACTIVE"
                           ? vault.status
                           : isMature
@@ -289,6 +292,7 @@ export default function VaultList({
                     </div>
                     <div className="h-2 w-full rounded-full bg-[#EFECE4] overflow-hidden">
                       <div
+                        suppressHydrationWarning
                         className={`h-full rounded-full transition-all duration-500 ${
                           vault.status !== "ACTIVE"
                             ? "bg-[#C3C4C1]"
