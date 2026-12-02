@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronDown, ExternalLink, PlayCircle } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Copy, ExternalLink, PlayCircle, Terminal } from "lucide-react";
 import {
   DEMO_VIDEO_URL,
   DEPLOYED_DIANA_CONTRACT_ADDRESS,
@@ -18,7 +18,25 @@ interface FaqItem {
   category: Exclude<FaqCategory, "all">;
   question: string;
   answer: string;
+  command?: string;
   meta?: string;
+}
+
+function renderFormattedText(text: string) {
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return (
+        <code
+          key={i}
+          className="px-1.5 py-0.5 rounded-md bg-[#EFECE4] border border-[#151615]/8 font-mono text-[12.5px] text-[#151615]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <span key={i}>{part}</span>;
+  });
 }
 
 const FAQ_ITEMS: FaqItem[] = [
@@ -83,8 +101,9 @@ const FAQ_ITEMS: FaqItem[] = [
     category: "judges",
     question: "How can a judge independently verify all on-chain claims?",
     answer:
-      "Clone the GitHub repository and run `bash scripts/verify.sh` (uses only Python 3 stdlib—no npm install required). It checks 14 live claims against api-testnet.qore.host, evm-testnet.qore.host, the deployed BrankassVault bytecode, and live transaction receipts for createVault, heartbeat, claim, and quantumEmergencyVeto. Full transaction hashes and threat assumptions are documented in PROOF.md, THREAT_MODEL.md, and LIMITS.md.",
-    meta: "bash scripts/verify.sh · 14/14 live checks",
+      "Clone the GitHub repository and run `bash scripts/verify.sh` (uses only Python 3 stdlib, no `npm install` required). It checks 14 live claims against `api-testnet.qore.host`, `evm-testnet.qore.host`, the deployed BrankassVault bytecode, and live transaction receipts for `createVault`, `heartbeat`, `claim`, and `quantumEmergencyVeto`. Full transaction hashes and threat assumptions are documented in `PROOF.md`, `THREAT_MODEL.md`, and `LIMITS.md`.",
+    command: "bash scripts/verify.sh",
+    meta: "14/14 live on-chain checks · zero npm install",
   },
   {
     id: "limits-and-scope",
@@ -119,6 +138,15 @@ export function GitHubMark({ className = "w-4 h-4" }: { className?: string }) {
 export default function JudgeFaqSection() {
   const [category, setCategory] = useState<FaqCategory>("all");
   const [openId, setOpenId] = useState<string>(FAQ_ITEMS[0].id);
+  const [copiedCmdId, setCopiedCmdId] = useState<string | null>(null);
+
+  function handleCopyCommand(id: string, cmd: string) {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(cmd).catch(() => {});
+      setCopiedCmdId(id);
+      window.setTimeout(() => setCopiedCmdId(null), 1800);
+    }
+  }
 
   const visibleItems =
     category === "all"
@@ -216,10 +244,36 @@ export default function JudgeFaqSection() {
                 </button>
 
                 {isOpen && (
-                  <div className="pl-7 sm:pl-9 pr-4 pb-5 space-y-2.5">
+                  <div className="pl-7 sm:pl-9 pr-4 pb-5 space-y-3">
                     <p className="text-sm leading-relaxed text-[#696C64] max-w-4xl">
-                      {item.answer}
+                      {renderFormattedText(item.answer)}
                     </p>
+                    {item.command && (
+                      <div className="max-w-xl rounded-xl bg-[#2C3426] text-[#FAF9F5] px-4 py-2.5 flex items-center justify-between gap-3 border border-[#151615]/10">
+                        <div className="flex items-center gap-2.5 min-w-0 font-mono text-xs">
+                          <Terminal className="w-3.5 h-3.5 text-[#FA7F62] shrink-0" />
+                          <span className="text-[#EFF2E9]/50 select-none">$</span>
+                          <code className="truncate">{item.command}</code>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCommand(item.id, item.command!)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF9F5]/10 hover:bg-[#FAF9F5]/20 text-[11px] font-medium text-[#FAF9F5] transition-colors cursor-pointer shrink-0"
+                        >
+                          {copiedCmdId === item.id ? (
+                            <>
+                              <Check className="w-3 h-3 text-[#4ADE80]" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
                     {item.meta && (
                       <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#EFECE4]/80 font-mono text-[11px] text-[#2C3426]">
                         {item.meta}
