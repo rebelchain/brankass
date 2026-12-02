@@ -11,9 +11,9 @@ import {
   ExternalLink,
   RefreshCw,
   RotateCcw,
+  Wallet,
   X,
 } from "lucide-react";
-import PillNavbar from "@/components/ui/PillNavbar";
 import { brankassVaultAbi } from "@/contracts/BrankassVault.artifact";
 import {
   DEPLOYED_DIANA_CONTRACT_ADDRESS,
@@ -783,29 +783,112 @@ export default function BrankassWorkspace() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F5] text-[#151615] flex flex-col">
-      {/* Top Floating Pill Navbar */}
-      <div className="pt-4 sm:pt-5 px-3 sm:px-4">
-        <PillNavbar
-          items={[
-            { label: "Active Vaults", active: tab === "vaults", onClick: () => setTab("vaults") },
-            { label: "Create Vault", active: tab === "create", onClick: () => setTab("create") },
-            { label: "Emergency Veto", active: tab === "veto", onClick: () => setTab("veto") },
-            { label: "Explorer", href: DIANA_EXPLORER_URL, external: true },
-          ]}
-          ctaLabel={walletAddress ? shortenAddress(walletAddress, 6, 4) : "Connect QoreX"}
-          ctaMobileLabel={walletAddress ? shortenAddress(walletAddress, 4, 3) : "Connect"}
-          ctaOnClick={() => {
-            discoverEip6963Providers().then(setProviders).catch(() => {});
-            setWalletModalOpen(true);
-          }}
-          ctaVariant="forest"
-          ctaIcon="wallet"
-        />
-      </div>
+      {/* Classic 3-Zone Brankass Top Bar */}
+      <header className="sticky top-0 z-30 bg-[#FAF9F5]/95 backdrop-blur-sm border-b border-[#151615]/8">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
+          <Link
+            href="/"
+            className="font-serif italic text-[28px] leading-none tracking-tight text-[#151615] whitespace-nowrap shrink-0"
+          >
+            brankass
+          </Link>
+
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#696C64]">
+            <button
+              type="button"
+              onClick={() => setTab("vaults")}
+              className={`transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                tab === "vaults"
+                  ? "text-[#151615] underline underline-offset-8 decoration-[#FA7F62] decoration-2"
+                  : "hover:text-[#151615]"
+              }`}
+            >
+              Active Vaults
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("create")}
+              className={`transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                tab === "create"
+                  ? "text-[#151615] underline underline-offset-8 decoration-[#FA7F62] decoration-2"
+                  : "hover:text-[#151615]"
+              }`}
+            >
+              Create Vault
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("veto")}
+              className={`transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                tab === "veto"
+                  ? "text-[#151615] underline underline-offset-8 decoration-[#FA7F62] decoration-2"
+                  : "hover:text-[#151615]"
+              }`}
+            >
+              Emergency Veto
+            </button>
+            <a
+              href={DIANA_EXPLORER_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[#696C64] hover:text-[#151615] transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>Explorer</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </nav>
+
+          <button
+            type="button"
+            onClick={() => {
+              discoverEip6963Providers().then(setProviders).catch(() => {});
+              setWalletModalOpen(true);
+            }}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              walletAddress
+                ? "bg-[#EFF2E9] text-[#2C3426] border border-[#2C3426]/15 hover:border-[#2C3426]/30"
+                : "bg-[#151615] text-[#FAF9F5] hover:bg-[#2C3426]"
+            }`}
+          >
+            {walletAddress ? (
+              <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
+            ) : (
+              <Wallet className="w-3.5 h-3.5" />
+            )}
+            <span className={walletAddress ? "font-mono" : ""}>
+              {walletAddress ? shortenAddress(walletAddress, 6, 4) : "Connect QoreX"}
+            </span>
+          </button>
+        </div>
+
+        {/* Compact Mobile Tab Strip */}
+        <div className="md:hidden border-t border-[#151615]/6 px-4 py-2 flex items-center gap-2 overflow-x-auto">
+          {(
+            [
+              ["vaults", "Active Vaults"],
+              ["create", "Create Vault"],
+              ["veto", "Emergency Veto"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap cursor-pointer ${
+                tab === key
+                  ? "bg-[#151615] text-[#FAF9F5]"
+                  : "bg-[#EFECE4] text-[#696C64]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </header>
 
       {/* Main Workspace Container */}
       <main className="flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-        {/* Clean Bicara-style Header Row */}
+        {/* Clean Workspace Title & Mode Switcher */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#151615]">
@@ -815,8 +898,7 @@ export default function BrankassWorkspace() {
               </span>
             </h1>
             <p className="mt-0.5 text-xs sm:text-sm text-[#696C64]">
-              Test instantly in Sandbox with real FIPS-204 ML-DSA-87 or transact live on QoreChain
-              Diana (9800).
+              Manage time-locks, inheritance heartbeats, and on-chain ML-DSA-87 emergency rescues.
             </p>
           </div>
 

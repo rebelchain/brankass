@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Timer,
 } from "lucide-react";
-import ArcGauge from "@/components/ui/ArcGauge";
 import {
   type VetoKeyFile,
   generateVetoKeyFile,
@@ -404,15 +403,31 @@ export default function CreateVaultForm({
             </span>
           </div>
 
-          <div className="my-2">
-            <ArcGauge
-              percent={activePreset.gaugePct}
-              centerLabel={activePreset.label}
-              subLabel={vaultMode === "DEADMAN" ? "Heartbeat window" : "Maturity lock"}
-              color="#FA7F62"
-              minLabel="60s"
-              maxLabel="10y"
-            />
+          <div className="mt-4 pt-3.5 border-t border-[#151615]/6 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[#696C64]">
+                {vaultMode === "DEADMAN" ? "Heartbeat window" : "Time-lock duration"}
+              </span>
+              <span className="font-mono font-semibold text-[#151615]">
+                {activePreset.label}
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-[#EFECE4] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#FA7F62] transition-all duration-300"
+                style={{ width: `${activePreset.gaugePct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-[#696C64]">
+              <span>
+                {vaultMode === "DEADMAN"
+                  ? "Owner heartbeat resets timer"
+                  : "Unlocks automatically at maturity"}
+              </span>
+              <span className="font-mono">
+                {ownerPossessionProven ? "strictPoP: true" : "strictPoP: false"}
+              </span>
+            </div>
           </div>
         </div>
 
