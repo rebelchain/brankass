@@ -7,7 +7,7 @@
 
 **A non-custodial time-lock, inheritance, and ML-DSA-87 emergency veto vault on QoreChain.** Brankass locks native `QOR` inside an immutable Solidity contract on `qorechain-diana`, gates vault creation on an on-chain post-quantum key check (`0x...0a02`), and lets any account rescue an active vault with a 4,627-byte FIPS-204 signature verified directly in the EVM (`0x...0a01`).
 
-[Live app](https://brankass.vercel.app) · [Workspace](https://brankass.vercel.app/app) · [Evidence](PROOF.md) · [Verify it yourself](#verify-it-yourself) · [Threat model](THREAT_MODEL.md) · Track: Quantum Pass
+[Live app](https://brankass.vercel.app) · [Workspace](https://brankass.vercel.app/app) · [Evidence](PROOF.md) · [Verify it yourself](#verify-it-yourself) · [Demo video](https://youtu.be/Ml9IDjx90Fw) · [Threat model](THREAT_MODEL.md) · Track: Quantum Pass
 
 ![Brankass](docs/cover.jpg)
 
